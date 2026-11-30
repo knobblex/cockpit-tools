@@ -395,6 +395,7 @@ fn missing_refresh_token_failure_is_snapshot_guarded() {
             original.clone(),
             "quota missing RT test",
             true,
+            false,
         ))
         .unwrap_err();
     assert_eq!(error, CODEX_MISSING_REFRESH_TOKEN_REAUTH_REASON);
@@ -411,6 +412,7 @@ fn missing_refresh_token_failure_is_snapshot_guarded() {
             original,
             "stale quota missing RT test",
             true,
+            false,
         ))
         .unwrap();
     assert!(!committed);

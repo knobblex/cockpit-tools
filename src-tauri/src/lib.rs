@@ -186,6 +186,7 @@ mod tests {
         config.workbuddy_auto_refresh_minutes = -1;
         config.minimax_code_auto_refresh_minutes = -1;
         config.qoder_auto_refresh_minutes = -1;
+        config.qoder_cn_auto_refresh_minutes = -1;
         config.zcode_auto_refresh_minutes = -1;
         config.t3code_auto_refresh_minutes = -1;
         config.trae_auto_refresh_minutes = -1;
@@ -308,6 +309,7 @@ fn has_enabled_periodic_account_refresh(config: &modules::config::UserConfig) ->
         config.workbuddy_auto_refresh_minutes,
         config.minimax_code_auto_refresh_minutes,
         config.qoder_auto_refresh_minutes,
+        config.qoder_cn_auto_refresh_minutes,
         config.zcode_auto_refresh_minutes,
         config.t3code_auto_refresh_minutes,
         config.trae_auto_refresh_minutes,
@@ -666,6 +668,15 @@ pub fn run() {
                 });
             }
 
+            tauri::Listener::listen(app.handle(), "codex-local-access-usage-committed", |_| {
+                modules::t3code_app_injection::notify_gateway_usage_committed();
+            });
+            std::thread::spawn(|| {
+                if let Err(error) = modules::t3code_app_injection::restore_running_instances() {
+                    logger::log_warn(&format!("[T3 Code Injection] 启动恢复失败: {error}"));
+                }
+            });
+
             {
                 let app_handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
@@ -936,6 +947,11 @@ pub fn run() {
             commands::account::create_pending_oauth_account,
             commands::account::delete_account,
             commands::account::delete_accounts,
+            commands::account::start_antigravity_batch_delete,
+            commands::account::list_antigravity_recycled_accounts,
+            commands::account::restore_antigravity_recycled_account,
+            commands::account::export_antigravity_recycled_accounts,
+            commands::account::delete_antigravity_recycled_accounts,
             commands::account::reorder_accounts,
             commands::account::get_current_account,
             commands::account::set_current_account,
@@ -944,6 +960,7 @@ pub fn run() {
             commands::account::refresh_current_quota,
             commands::account::switch_account,
             commands::account::antigravity_launch_current,
+            commands::account::sync_antigravity_standalone_acp,
             commands::account::cli_launch::switch_antigravity_cli,
             commands::account::cli_launch::launch_antigravity_cli,
             commands::account::cli_launch::antigravity_cli_launch_command,
@@ -952,6 +969,11 @@ pub fn run() {
             commands::account::update_account_tags,
             commands::account::update_account_notes,
             commands::account::update_account_note,
+            commands::account::update_antigravity_account_egress_proxy,
+            commands::antigravity_proxy::antigravity_proxy_list,
+            commands::antigravity_proxy::antigravity_proxy_get,
+            commands::antigravity_proxy::antigravity_proxy_bind,
+            commands::antigravity_proxy::antigravity_proxy_clear,
             commands::account::fetch_account_note_mail_url,
             commands::account::load_account_group_snapshot,
             commands::account::seed_account_groups,
@@ -1280,6 +1302,7 @@ pub fn run() {
             commands::chatgpt_plan_service::chatgpt_plan_remove_from_service,
             commands::codex::codex_oauth_device_auth_start,
             commands::codex::codex_oauth_open_incognito_window,
+            commands::codex::codex_oauth_open_incognito_browser,
             commands::codex::codex_oauth_login_completed,
             commands::codex::codex_oauth_submit_callback_url,
             commands::codex::codex_oauth_login_cancel,
@@ -1287,6 +1310,10 @@ pub fn run() {
             commands::codex::add_codex_account_with_api_key,
             commands::codex::add_codex_account_from_grok,
             commands::codex::add_codex_account_from_workbuddy,
+            commands::codex::get_codex_workbuddy_delegate_catalog,
+            commands::codex::create_codex_workbuddy_delegate_profile,
+            commands::codex::list_codex_workbuddy_delegate_profiles,
+            commands::codex::restore_codex_workbuddy_delegate_profile,
             commands::codex::add_codex_account_from_zcode,
             commands::codex::update_codex_account_name,
             commands::codex::update_codex_account_egress_proxy,
@@ -1391,8 +1418,6 @@ pub fn run() {
             commands::codex::codex_local_access_preview_claude_code_settings,
             commands::codex::codex_local_access_apply_claude_code_settings,
             commands::codex::codex_local_access_restore_claude_code_settings,
-            commands::codex::codex_local_access_get_overload_status,
-            commands::codex::codex_local_access_update_overload_retry,
             commands::codex::codex_local_access_query_overload_counts,
             commands::codex::codex_local_access_query_overload_attempts,
             commands::codex::codex_local_access_get_request_detail,
@@ -1426,6 +1451,8 @@ pub fn run() {
             commands::codex::codex_local_access_update_custom_routing,
             commands::codex::codex_local_access_update_account_model_rules,
             commands::codex::codex_local_access_update_account_quota_floor,
+            commands::codex::codex_local_access_update_account_speed,
+            commands::codex::codex_local_access_update_account_concurrency_limit,
             commands::codex::codex_local_access_update_model_rules,
             commands::codex::codex_local_access_update_model_pricings,
             commands::codex::codex_local_access_reprice_request_logs,
@@ -1691,6 +1718,8 @@ pub fn run() {
             commands::qoder::delete_qoder_accounts,
             commands::qoder::import_qoder_from_json,
             commands::qoder::import_qoder_from_local,
+            commands::qoder::import_qoder_native,
+            commands::qoder::inject_qoder_native,
             commands::qoder::qoder_oauth_login_start,
             commands::qoder::qoder_oauth_login_peek,
             commands::qoder::qoder_oauth_login_complete,
@@ -1701,6 +1730,26 @@ pub fn run() {
             commands::qoder::inject_qoder_account,
             commands::qoder::update_qoder_account_tags,
             commands::qoder::get_qoder_accounts_index_path,
+            commands::qoder_cn::list_qoder_cn_accounts,
+            commands::qoder_cn::import_qoder_cn_native,
+            commands::qoder_cn::import_qoder_cn_from_local,
+            commands::qoder_cn::import_qoder_cn_from_json,
+            commands::qoder_cn::export_qoder_cn_accounts,
+            commands::qoder_cn::inject_qoder_cn_native,
+            commands::qoder_cn::qoder_open_client,
+            commands::qoder_cn::inject_qoder_cn_account,
+            commands::qoder_cn::get_qoder_cn_checkin_status,
+            commands::qoder_cn::claim_qoder_cn_checkin,
+            commands::qoder_cn::delete_qoder_cn_account,
+            commands::qoder_cn::delete_qoder_cn_accounts,
+            commands::qoder_cn::update_qoder_cn_account_tags,
+            commands::qoder_cn::get_qoder_cn_accounts_index_path,
+            commands::qoder_cn::qoder_cn_oauth_login_start,
+            commands::qoder_cn::qoder_cn_oauth_login_peek,
+            commands::qoder_cn::qoder_cn_oauth_login_complete,
+            commands::qoder_cn::qoder_cn_oauth_login_cancel,
+            commands::qoder_cn::refresh_qoder_cn_token,
+            commands::qoder_cn::refresh_all_qoder_cn_tokens,
             // Zed Commands
             commands::zed::list_zed_accounts,
             commands::zed::delete_zed_account,
@@ -1956,6 +2005,7 @@ pub fn run() {
             commands::codex_instance::codex_open_session_location,
             commands::codex_instance::codex_open_session_rollout,
             commands::codex_instance::codex_get_session_resume_settings,
+            commands::codex_instance::codex_retry_desktop_resume,
             commands::codex_instance::codex_save_session_resume_settings,
             commands::codex_instance::codex_create_instance,
             commands::codex_instance::codex_update_instance,
@@ -2047,6 +2097,7 @@ pub fn run() {
                     }
                     modules::codex_app_injection::stop_all();
                     modules::t3code_app_injection::stop_all();
+                    modules::antigravity_composer_status::stop_all();
                     modules::codex_proxy_engine::shutdown_all();
                     let app_to_exit = app_handle.clone();
                     tauri::async_runtime::spawn(async move {
@@ -2075,6 +2126,7 @@ pub fn run() {
                 }
                 modules::codex_app_injection::stop_all();
                 modules::t3code_app_injection::stop_all();
+                modules::antigravity_composer_status::stop_all();
                 modules::codex_proxy_engine::shutdown_all();
                 tauri::async_runtime::spawn(async {
                     modules::codex_local_access::shutdown_local_access_gateway_for_app_exit().await;

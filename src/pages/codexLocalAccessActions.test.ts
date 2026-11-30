@@ -33,6 +33,7 @@ function harness(file: string, name: string, enabled: boolean, confirmResult = t
   const context = {
     collection: { enabled }, localAccessCollection: { enabled },
     mountedRef: { current: true },
+    resetTestChat: () => {},
     t: (key: string) => key,
     console: { info() {}, error() {} }, performance: { now: () => 0 },
     confirmDialog: async (message: string) => { calls.confirm.push(message); return confirmResult; },

@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import type { CodexAccount } from '../../types/codex';
 import { findCodexAccountsForModelProviderDeletion } from '../../utils/codexModelProviderAccountSync';
+import { findCodexModelProviderAccountIds } from '../../services/codexModelProviderService';
 import { deferred } from '../../../tests/helpers/reactHookHarness';
 
 const source = readFileSync(new URL('./CodexModelProviderManager.tsx', import.meta.url), 'utf8');
@@ -46,7 +47,7 @@ function harness() {
   let gate: ReturnType<typeof deferred<void>> | null = null;
   const context: Record<string, any> = {
     useCallback: (fn: unknown) => fn,
-    accounts, providers, findCodexAccountsForModelProviderDeletion,
+    accounts, providers, findCodexAccountsForModelProviderDeletion, findCodexModelProviderAccountIds,
     providerDeletionRef: { current: false },
     selectedProviderIds: new Set(['provider']), batchTestResultSelectedProviderIds: new Set(['provider']),
     batchTestDeleting: false, batchTestSession: { running: false },

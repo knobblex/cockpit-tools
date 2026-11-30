@@ -349,6 +349,33 @@ async fn prepare_excluding_inner(
             .await;
         }
         Err(error)
+            if !websocket
+                && error.status == 409
+                && error.code == "account_binding_unavailable"
+                && rebuild_plan.is_none()
+                && preferred.is_none()
+                && request.preferred_account_id.is_some()
+                && context.state_account_id.as_deref()
+                    == request.preferred_account_id.as_deref()
+                && context.replay_without_owner()
+                && body
+                    .get("input")
+                    .and_then(Value::as_array)
+                    .is_some_and(|items| {
+                        !items.is_empty()
+                            && super::responses_custom_results::replayable(items)
+                    }) =>
+        {
+            // The durable binding is advisory when the complete conversation is
+            // already inline: replayable encrypted content, detached turn and
+            // parent anchors carry no owner transfer. Re-route without the pin
+            // so a model served by another account cannot strand the thread
+            // with 409 account_binding_unavailable; the selected account
+            // republishes affinity and accepted history on success.
+            request.preferred_account_id = None;
+            route_skipping_local_quota(state, caller, &mut request, allow_local_reselect).await?
+        }
+        Err(error)
             if !compact
                 && error.code == "quota_reserved"
                 && error.upstream_not_sent
@@ -830,7 +857,7 @@ async fn finalize(
     if selected.chatgpt_plan {
         super::chatgpt_plan_wire::adapt_service_tier(&mut body);
     } else {
-        apply_route_service_tier(&mut body, &source_headers, &selected);
+        apply_route_service_tier(&mut body, &source_headers, selected.default_service_tier.as_ref());
     }
     Ok(Prepared {
         reasoning_ceiling_proof: None,
@@ -1188,7 +1215,17 @@ pub(super) async fn observe_event(
     let owned_event = event.clone();
     let replay = (event["type"] == "response.incomplete")
         .then(|| prepared.rebuild_plan.as_ref().map(|plan| plan.body.clone())).flatten();
-    super::blocking::run_tracked(state, move || identity.observe_event_with_partial_history(&binding, &owned_event, replay.as_ref())).await?;
+    let signature_scope = (prepared.route.wire_api == super::contract::WireApi::Chat
+        && (matches!(kind, Some("response.completed" | "response.done")) || event["output"].is_array()))
+        .then(|| super::anthropic_search_cache::scope(prepared))
+        .flatten();
+    super::blocking::run_tracked(state, move || {
+        identity.observe_event_with_partial_history(&binding, &owned_event, replay.as_ref())?;
+        if let Some(scope) = signature_scope {
+            identity.remember_chat_tool_signatures(&scope, &owned_event)?;
+        }
+        Ok(())
+    }).await?;
     state.reasoning_proofs.remember(prepared, event);
     Ok(())
 }
@@ -1435,22 +1472,48 @@ async fn rewrite_with_context(
     if prepared.route.chatgpt_plan {
         super::chatgpt_plan_wire::adapt_service_tier(&mut body);
     } else {
-        apply_route_service_tier(&mut body, &prepared.source_headers, &prepared.route);
+        apply_route_service_tier(&mut body, &prepared.source_headers, prepared.route.default_service_tier.as_ref());
     }
     Ok((body, headers, binding))
 }
 
-fn apply_route_service_tier(body: &mut Value, incoming: &HeaderMap, route: &Route) {
+fn apply_route_service_tier(body: &mut Value, incoming: &HeaderMap, policy: Option<&super::contract::RouteServiceTier>) {
     use crate::modules::codex_speed::{CLIENT_SERVICE_TIER_HEADER, CLIENT_SERVICE_TIER_VALUE};
+    use super::contract::RouteServiceTier;
 
     // Codex omits the wire field for Standard, even when the app-server
     // received an explicit default. The managed profile already chose a tier.
     let client_controls_tier = incoming.get(CLIENT_SERVICE_TIER_HEADER)
         .is_some_and(|value| value == CLIENT_SERVICE_TIER_VALUE);
-    if !client_controls_tier && body.get("service_tier").is_none() {
-        if let Some(tier) = &route.default_service_tier {
+    match policy {
+        Some(RouteServiceTier::MemberOverride(speed)) => {
+            body["service_tier"] = Value::String(speed.service_tier().unwrap_or("default").into());
+        }
+        Some(RouteServiceTier::Default(tier)) if !client_controls_tier && body.get("service_tier").is_none() => {
             body["service_tier"] = Value::String(tier.clone());
         }
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn member_speed_overrides_the_client_but_the_gateway_default_does_not() {
+    use super::contract::RouteServiceTier;
+    use crate::models::codex::CodexAppSpeed;
+    use crate::modules::codex_speed::{CLIENT_SERVICE_TIER_HEADER, CLIENT_SERVICE_TIER_VALUE};
+    use serde_json::json;
+    let mut headers = HeaderMap::new();
+    headers.insert(CLIENT_SERVICE_TIER_HEADER, CLIENT_SERVICE_TIER_VALUE.parse().unwrap());
+    let default = RouteServiceTier::Default("priority".into());
+    let mut body = json!({});
+    apply_route_service_tier(&mut body, &headers, Some(&default));
+    assert_eq!(body, json!({}));
+    apply_route_service_tier(&mut body, &HeaderMap::new(), Some(&default));
+    assert_eq!(body["service_tier"], "priority");
+    for (speed, tier) in [(CodexAppSpeed::Standard, "default"), (CodexAppSpeed::Fast, "priority"), (CodexAppSpeed::Ultrafast, "ultrafast")] {
+        apply_route_service_tier(&mut body, &headers, Some(&RouteServiceTier::MemberOverride(speed)));
+        assert_eq!(body["service_tier"], tier);
     }
 }
 
@@ -1837,13 +1900,14 @@ mod tests {
         apply_grok_thinking(&route, &json!({"model":"custom(high)"}), &mut body, false).unwrap();
         assert_eq!(body, original, "unknown OAuth capability is not inferred");
         route.model = "gpt-5.6-luna".into();
-        assert!(apply_grok_thinking(
+        apply_grok_thinking(
             &route,
             &json!({"model":"gpt-5.6-luna(minimal)"}),
             &mut body,
-            false
+            false,
         )
-        .is_err());
+        .unwrap();
+        assert_eq!(body["reasoning"]["effort"], "minimal");
     }
     #[test]
     fn xai_thinking_requires_verified_route_and_keeps_history_in_both_protocols() {

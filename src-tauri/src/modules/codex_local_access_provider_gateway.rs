@@ -4,6 +4,19 @@ fn provider_gateway_api_key_id(account_id: &str) -> String {
     format!("provider_gateway_{}", account_id)
 }
 
+fn provider_gateway_allows_unlisted_model(
+    key: &CodexLocalAccessApiKey,
+    gateway: &CodexLocalAccessProviderGateway,
+) -> bool {
+    key.allowed_models.is_empty()
+        && key.inherit_account_pool != Some(true)
+        && key.account_pool_id.is_none()
+        && matches!(key.account_ids.as_slice(), [id] if key.id == provider_gateway_api_key_id(id))
+        && matches!(gateway.wire_api.as_deref(), Some("responses" | "chat_completions"))
+        && !gateway.api_key.trim().is_empty()
+        && !crate::modules::codex_remote_service::is_known(&gateway.base_url, &gateway.api_key)
+}
+
 const MIXED_MODEL_ROUTING_RUNTIME_ID: &str = "mixed_model_routing";
 
 fn mixed_model_routing_api_key_id() -> String {
@@ -1435,17 +1448,12 @@ fn provider_gateway_for_account(
         }
         let model_capabilities = upstream_models
             .iter()
-            .map(|model| {
-                (
+            .filter_map(|model| {
+                let supports_vision = account.api_model_vision_support.get(model).copied()?;
+                Some((
                     model.trim().to_lowercase(),
-                    CodexLocalAccessProviderGatewayModelCapability {
-                        supports_vision: account
-                            .api_model_vision_support
-                            .get(model)
-                            .copied()
-                            .unwrap_or(false),
-                    },
-                )
+                    CodexLocalAccessProviderGatewayModelCapability { supports_vision },
+                ))
             })
             .collect::<std::collections::HashMap<_, _>>();
         return Ok(CodexLocalAccessProviderGateway {
@@ -1552,11 +1560,23 @@ fn provider_gateway_for_account(
     let provider_vision_entries = load_codex_model_provider_vision_entries();
     let provider_vision =
         codex_model_provider_vision_record_for_account(account, &provider_vision_entries);
+    // Only explicit entries or known vision support belong in the snapshot.
+    // Default false on the account/gateway is also used when no flag was set.
+    let known_vision_models = upstream_models
+        .iter()
+        .filter(|model| {
+            let key = model.trim().to_ascii_lowercase();
+            model_capabilities.contains_key(&key)
+                || provider_vision.is_some_and(|record| record.model_capabilities.contains_key(&key))
+                || codex_account::model_defaults_to_vision_input(model)
+        })
+        .cloned()
+        .collect::<Vec<_>>();
     let gateway_supports_vision = merge_provider_vision_capabilities(
         &mut model_capabilities,
         account,
         provider_vision,
-        &upstream_models,
+        &known_vision_models,
     );
     // Provider catalogs expose shell aliases to Codex while requests are
     // rewritten to the upstream model. Keep the capability on both names so
@@ -1618,6 +1638,8 @@ fn apply_provider_gateway_template_settings(
     collection.max_retry_credentials = template.max_retry_credentials;
     collection.max_retry_interval_ms = template.max_retry_interval_ms;
     collection.max_account_concurrency = template.max_account_concurrency;
+    collection.account_concurrency_limits = template.account_concurrency_limits.clone();
+    prune_account_concurrency_limits(collection);
     collection.account_concurrency_default_migrated = template.account_concurrency_default_migrated;
     collection.account_concurrency_wait_ms = template.account_concurrency_wait_ms;
     collection.timeouts = template.timeouts.clone();
@@ -1840,6 +1862,7 @@ fn build_mixed_model_gateway_collection_for_profile(
     let now = now_ms();
     collection.api_key = key.clone();
     collection.api_keys.push(CodexLocalAccessApiKey {
+        workbuddy_delegate: None,
         max_reasoning_effort: None,
         id: mixed_model_routing_api_key_id(),
         label: "Mixed Model Routing".to_string(),
@@ -1979,6 +2002,7 @@ fn build_provider_gateway_collection_for_profile(
     // 参与调度，因此这里不写 Provider Gateway（那是直连上游 Base URL 的路径）。
     let uses_grok_upstream = codex_account::is_grok_upstream_provider(account);
     collection.api_keys.push(CodexLocalAccessApiKey {
+        workbuddy_delegate: None,
         max_reasoning_effort: None,
         id: provider_gateway_api_key_id(&account.id),
         label: format!("Provider Gateway: {}", account.email),
@@ -2064,6 +2088,7 @@ fn build_bound_oauth_local_gateway_collection_for_profile(
     let now = now_ms();
     collection.api_key = key.clone();
     collection.api_keys.push(CodexLocalAccessApiKey {
+        workbuddy_delegate: None,
         max_reasoning_effort: None,
         id: provider_gateway_api_key_id(&account.id),
         label: format!("Bound OAuth Local Gateway: {}", account.email),
@@ -2254,6 +2279,7 @@ fn build_model_provider_gateway_test_collection(
         });
     }
     collection.api_keys.push(CodexLocalAccessApiKey {
+        workbuddy_delegate: None,
         max_reasoning_effort: None,
         id: provider_gateway_test_api_key_id(request),
         label: provider_gateway_test_api_key_label(request),
