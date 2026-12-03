@@ -25,15 +25,14 @@ function handler(file: string, name: string, context: Record<string, unknown>) {
 }
 
 function harness(file: string, name: string, enabled: boolean, confirmResult = true) {
-  const calls: { enabled: boolean[]; activate: unknown[]; confirm: string[]; busy: boolean[] } = {
-    enabled: [], activate: [], confirm: [], busy: [],
+  const calls: { enabled: boolean[]; activate: unknown[]; confirm: string[]; busy: boolean[]; resetTestChat: number } = {
+    enabled: [], activate: [], confirm: [], busy: [], resetTestChat: 0,
   };
   const next = { collection: { enabled: !enabled } };
   const state: { value: unknown } = { value: null };
   const context = {
     collection: { enabled }, localAccessCollection: { enabled },
     mountedRef: { current: true },
-    resetTestChat: () => {},
     t: (key: string) => key,
     console: { info() {}, error() {} }, performance: { now: () => 0 },
     confirmDialog: async (message: string) => { calls.confirm.push(message); return confirmResult; },
@@ -47,6 +46,7 @@ function harness(file: string, name: string, enabled: boolean, confirmResult = t
     setLocalAccessStarting: (value: boolean) => calls.busy.push(value),
     setActivating: (value: boolean) => calls.busy.push(value),
     setLocalAccessLaunchCurrent() {}, setMessage() {}, setError() {}, setNotice() {},
+    resetTestChat: () => { calls.resetTestChat += 1; },
     fetchCurrentAccount: async () => {}, refreshApiServiceCurrent: async () => {},
     runAction: async (action: () => Promise<void>) => { await action(); return true; },
     presentWindowsOperationError: () => false,
@@ -65,6 +65,7 @@ for (const [file, toggleName, activateName] of [
       assert.deepEqual(h.calls.enabled, [!enabled]);
       assert.deepEqual(h.calls.confirm, []);
       assert.equal(h.state.value, h.next);
+      assert.equal(h.calls.resetTestChat, file === './CodexApiServicePage.tsx' && enabled ? 1 : 0);
     }
   });
 
