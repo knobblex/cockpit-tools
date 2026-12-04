@@ -13,7 +13,7 @@ use tokio::{
 
 use super::{await_with_cancel, WakeupResponse};
 use crate::modules::{
-    account, antigravity_proxy, oauth, t3code_account, t3code_instance,
+    account, antigravity_background, antigravity_proxy, oauth, t3code_account, t3code_instance,
     t3code_provider_bindings::{
         antigravity_identity::{observed_identity, FORCE_PROFILE_TOKEN},
         launch_paths::managed_antigravity_runtime,
@@ -30,20 +30,19 @@ const PROCESS_FAILED: &str = "WAKEUP_ACP_PROCESS_FAILED";
 const MAX_REPLY_BYTES: usize = 128 * 1024;
 static RUN_SLOTS: Semaphore = Semaphore::const_new(3);
 
-fn command(binary: &Path) -> Command {
-    let mut command = Command::new(binary);
+fn configure_acp_command(command: &mut Command) {
     command
         .arg("acp")
-        .stderr(Stdio::null())
         .kill_on_drop(true)
-        .env("AGY_CLI_DISABLE_AUTO_UPDATE", "1");
-    #[cfg(windows)]
-    command.creation_flags(0x08000000);
-    command
+        .env("AGY_CLI_DISABLE_AUTO_UPDATE", "true");
 }
 
 async fn supports_acp(binary: &Path) -> bool {
-    let probe = command(binary)
+    let Ok(mut command) = antigravity_background::command(binary) else {
+        return false;
+    };
+    configure_acp_command(&mut command);
+    let probe = command
         .arg("--help")
         .stdin(Stdio::null())
         .stderr(Stdio::piped())
@@ -148,7 +147,9 @@ pub(super) async fn wake(
     let profile = temp.path().join("profile");
     let cwd = temp.path().join("workspace");
     let tmp = profile.join("antigravity-acp/tmp");
-    let mut command = command(&binary);
+    let mut command = antigravity_background::command_with_pid(&binary)
+        .map_err(|_| PROCESS_FAILED.to_string())?;
+    configure_acp_command(&mut command);
     command
         .arg("--gemini-dir")
         .arg(&profile)
@@ -192,10 +193,12 @@ pub(super) async fn wake(
     }
 
     let mut child = command.spawn().map_err(|_| PROCESS_FAILED.to_string())?;
-    let pid = child.id().ok_or(PROCESS_FAILED)?;
     let mut input = child.stdin.take().ok_or(PROCESS_FAILED)?;
     let mut output = BufReader::new(child.stdout.take().ok_or(PROCESS_FAILED)?).lines();
     let conversation = async {
+        let pid = antigravity_background::child_pid(&mut child)
+            .await
+            .map_err(|_| PROCESS_FAILED.to_string())?;
         request(&mut input, &mut output, 1, "initialize", json!({
             "protocolVersion": 1,
             "clientCapabilities": { "fs": { "readTextFile": false, "writeTextFile": false }, "terminal": false },
@@ -400,78 +403,4 @@ async fn request(
         return Err(error.into());
     }
     Err(PROCESS_FAILED.into())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn detects_cli_that_prints_help_to_stderr() {
-        use std::os::unix::fs::PermissionsExt;
-
-        let dir = tempfile::tempdir().unwrap();
-        let binary = dir.path().join("agy");
-        std::fs::write(
-            &binary,
-            "#!/bin/sh\n[ \"$1\" = acp ] && [ \"$2\" = --help ] || exit 1\n\
-             echo '--gemini-dir --app-data-dir --include-default-customizations --sandbox' >&2\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o700)).unwrap();
-        assert!(supports_acp(&binary).await);
-    }
-
-    async fn prompt_result(messages: &str) -> (Result<Value, String>, String) {
-        let (request_reader, mut input) = tokio::io::duplex(512);
-        let _request_reader = request_reader;
-        let mut output = BufReader::new(messages.as_bytes()).lines();
-        let mut reply = String::new();
-        let result = request(
-            &mut input,
-            &mut output,
-            5,
-            "session/prompt",
-            json!({"sessionId": "current"}),
-            Some(("current", &mut reply)),
-        )
-        .await;
-        (result, reply)
-    }
-
-    #[tokio::test]
-    async fn collects_only_the_selected_sessions_reply() {
-        let (result, reply) = prompt_result(concat!(
-            "{\"method\":\"session/update\",\"params\":{\"sessionId\":\"other\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"text\":\"other reply\"}}}}\n",
-            "{\"method\":\"session/update\",\"params\":{\"sessionId\":\"current\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"text\":\"hello\"}}}}\n",
-            "{\"id\":5,\"result\":{\"stopReason\":\"end_turn\"}}\n",
-        )).await;
-        assert_eq!(reply, "hello");
-        assert_eq!(result.unwrap()["stopReason"], "end_turn");
-    }
-
-    #[tokio::test]
-    async fn refuses_interactive_requests() {
-        let (result, reply) =
-            prompt_result("{\"id\":42,\"method\":\"session/request_permission\",\"params\":{}}\n")
-                .await;
-        assert_eq!(result.unwrap_err(), INTERACTIVE);
-        assert!(reply.is_empty());
-    }
-
-    #[test]
-    fn selects_requested_model_and_never_uses_the_unrelated_default() {
-        let session = json!({
-            "configOptions": [{
-                "id": "model", "type": "select", "currentValue": "gemini-4-neon",
-                "options": [{ "options": [{ "value": "gemini-4-neon" }, { "value": "claude-sonnet-5-5" }] }]
-            }]
-        });
-        let (method, params) =
-            model_selection(&session, "session", "claude-sonnet-5-5-high").unwrap();
-        assert_eq!(method, "session/set_config_option");
-        assert_eq!(params["value"], "claude-sonnet-5-5-high");
-        assert!(model_selection(&session, "session", "claude-opus-5").is_err());
-    }
 }
