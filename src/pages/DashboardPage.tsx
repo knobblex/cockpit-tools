@@ -1,3 +1,5 @@
+import { AntigravityLaunchDialog } from '../components/AntigravityLaunchDialog';
+import * as antigravityLaunchService from '../services/accountService';
 import {
   getRecommendedCodebuddyAccount,
   getRecommendedCodebuddyCnAccount,
@@ -430,6 +432,7 @@ export function DashboardPage({
     result.splice(insertIndex, 0, API_RELAY_LAYOUT_ENTRY_ID);
     return result;
   }, [apiRelayDashboardEnabled, apiRelayEntryOrder, visibleEntryOrder]);
+  const [launchAgAccount, setLaunchAgAccount] = React.useState<Account | null>(null);
   const [privacyModeEnabled, setPrivacyModeEnabled] = React.useState<boolean>(() =>
     isPrivacyModeEnabledByDefault()
   );
@@ -2384,7 +2387,7 @@ export function DashboardPage({
         <div className="account-mini-actions icon-only-row">
           <button
             className="mini-icon-btn"
-            onClick={() => switchAgAccount(account.id, antigravityRuntimeTarget)}
+            onClick={() => setLaunchAgAccount(account)}
             title={t('dashboard.switch', '切换')}
           >
             <Play size={14} />
@@ -3982,6 +3985,25 @@ export function DashboardPage({
           ))}
         </div>
       )}
+
+      {launchAgAccount && <AntigravityLaunchDialog
+        key={launchAgAccount.id}
+        initialClient={antigravityRuntimeTarget}
+        account={{ label: maskAccountText(launchAgAccount.email), badge: null }}
+        onClose={() => setLaunchAgAccount(null)}
+        primaryLabel={() => t('antigravityLaunch.switchAndLaunch')}
+        onLaunch={async (client, options) => {
+          if (client === 'cli') await antigravityLaunchService.switchAntigravityCli(launchAgAccount.id, true, options);
+          else await switchAgAccount(launchAgAccount.id, client, true, true);
+          void useAccountStore.getState().fetchAccounts();
+        }}
+        onSwitchOnly={async (client) => {
+          if (client === 'cli') await antigravityLaunchService.switchAntigravityCli(launchAgAccount.id, false);
+          else await switchAgAccount(launchAgAccount.id, client, false, true);
+          void useAccountStore.getState().fetchAccounts();
+        }}
+        onPrepareCopy={async () => { await antigravityLaunchService.switchAntigravityCli(launchAgAccount.id, false); }}
+      />}
 
       {tagModalState && (
         <TagEditModal

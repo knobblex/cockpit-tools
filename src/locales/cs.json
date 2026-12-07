@@ -7,6 +7,7 @@
     "standaloneAcpAccountChanged": "Aktivní účet se změnil. Vyberte znovu účet k synchronizaci.",
     "standaloneAcpRelativeHome": "Nastavte GEMINI_HOME na absolutní cestu.",
     "desktopLanguage": "Jazyk rozhraní aplikace",
+    "desktopLanguageTooltip": "Mění jazyk rozhraní desktopové aplikace pouze místně, bez odesílání požadavků Googlu.",
     "desktopLanguageEnglish": "Angličtina",
     "desktopLayout": "Rozložení",
     "desktopLayoutEngineering": "Softwarové inženýrství",
@@ -17,8 +18,15 @@
     "desktopPermissionAuto": "Automaticky",
     "desktopPermissionTurbo": "Plně automaticky",
     "desktopQuotaCapsule": "Ukazatel kvóty",
+    "desktopQuotaCapsuleRecommended": "Doporučeno",
+    "desktopQuotaCapsuleTooltip": "Automaticky obnovuje kvótu v Cockpit čtením stavu z aktivní aplikace Antigravity bez spoléhání na automatické obnovení Cockpit. Funguje i při vypnutém „Automatickém obnovení kvóty“.",
+    "desktopQuotaCapsuleEnabledTooltip": "Funguje pouze tehdy, když je Antigravity spuštěna pomocí Cockpit Tools.",
     "restoreDesktopDefaults": "Obnovit výchozí nastavení klienta",
     "desktopSettingsHint": "Rozložení a místní oprávnění se použijí při spuštění Antigravity z Cockpit Tools.",
+    "showCommonSettings": "Zobrazit běžná nastavení",
+    "showCommonSettingsHint": "V přehledu účtů zobrazí jazyk aplikace, rozložení, oprávnění a kapsli kvóty.",
+    "hideCommonSettings": "Zavřít běžná nastavení",
+    "hideCommonSettingsConfirm": "Běžná nastavení se v přehledu účtů skryjí. Znovu je zobrazíte v rychlém nastavení vpravo nahoře volbou „Zobrazit běžná nastavení“.",
     "desktopLanguageChinese": "Zjednodušená čínština",
     "initializeTitle": "Antigravity IDE vyžaduje inicializaci",
     "initializeThenSwitch": "Spusťte IDE jednou a poté můžete přepnout účet.",
@@ -229,6 +237,7 @@
     "inheritsPlatformHint": "Použije se proxy platformy, pokud je zapnutá, jinak výchozí nastavení proxy."
   },
   "common": {
+    "diagnosticOriginal": "Původní znění chyby",
     "moreActions": "Další akce",
     "activeFilters": "Filtry · {{count}}",
     "commonSettings": "Běžná nastavení",
@@ -237,6 +246,7 @@
       "hostUnavailable": "Spusťte desktopovou aplikaci Cockpit Tools s tímto adresářem dat a zkuste to znovu.",
       "responseTimeout": "Cockpit Tools nevrátil výsledek v časovém limitu. Před opakováním změny ověřte aktuální stav.",
       "versionMismatch": "CLI a desktopová aplikace používají různé verze automatizace účtů. Aktualizujte je společně.",
+      "hostFeatureUnavailable": "Pro tuto funkci aktualizujte aplikaci Cockpit Tools.",
       "unauthorized": "Místní požadavek automatizace účtů se nepodařilo ověřit.",
       "invalidAccountId": "Zadejte ID účtu z vybrané platformy nebo seznamu členů služby API.",
       "accountNotFound": "Účet na vybrané platformě nebyl nalezen.",
@@ -319,6 +329,7 @@
       "localProxyUnavailable": "Nelze se připojit k místní proxy „{{proxy}}“. Zkontrolujte, zda služba proxy běží.",
       "directConnection": "Připojení k {{target}} selhalo. Zkontrolujte síť a zkuste to znovu.",
       "directTimeout": "Vypršel čas připojení k {{target}}. Zkontrolujte síť a zkuste to znovu.",
+      "upstreamPayloadTooLarge": "Nadřazený server odmítl požadavek, protože jeho velikost ({{size}}) překračuje limit. Zkraťte historii konverzace nebo začněte novou a zkuste to znovu.",
       "recoveryExhaustedLargeRequest": "Opakovaná selhání nebo vypršení času upstreamu zastavila automatické opakování tohoto velkého požadavku ({{size}}). Velká historie konverzace nebo obrázky mohly překročit limit odesílání nebo čekání na odpověď; zkomprimujte konverzaci nebo začněte novou a zkuste to znovu. Tato chyba neznamená vyčerpání kvóty účtu.",
       "proxyLargeRequestTimeout": "Odeslání tohoto velkého požadavku ({{size}}) do {{target}} přes proxy „{{proxy}}“ vypršelo před obdržením odpovědi. Příliš velká historie nebo obrázky mohly překročit limit proxy nebo upstreamu; zkomprimujte konverzaci, začněte novou nebo zkontrolujte proxy.",
       "directLargeRequestTimeout": "Odeslání tohoto velkého požadavku ({{size}}) do {{target}} vypršelo před obdržením odpovědi. Příliš velká historie nebo obrázky mohly překročit limit odesílání nebo upstreamu; zkomprimujte konverzaci nebo začněte novou a zkuste to znovu."
@@ -409,7 +420,8 @@
       "averageSpeed": "Průměrná rychlost",
       "serviceUnavailable": "Služba API není dostupná. Zkuste to znovu.",
       "tierAdjusted": "Upraveno na standardní",
-      "averageCache": "Průměr zásahů mezipaměti"
+      "averageCache": "Průměr zásahů mezipaměti",
+      "ownerQuotaExhausted": "Původní účet vyčerpal kvótu. Počkejte na její obnovení nebo zahajte novou konverzaci s účtem, který má kvótu k dispozici."
     },
     "apiKeyAccount": "Účet API Key",
     "status": "Stav",
@@ -684,7 +696,9 @@
         "timeoutRetry": "Obnovit autorizační odkaz",
         "waiting": "Čekání na autorizaci...",
         "manualCallbackLabel": "Ručně zadat callback URL",
-        "manualCallbackPlaceholder": "Vložte celý callback URL, např.: http://localhost:1455/auth/callback?code=...&state=..."
+        "manualCallbackPlaceholder": "Vložte celý callback URL, např.: http://localhost:1455/auth/callback?code=...&state=...",
+        "devtoolsLogin": "Přihlášení přes vývojářské nástroje WeChat",
+        "devtoolsDesc": "Naskenujte QR kód ve WeChatu a potvrďte přihlášení. Tím přidáte účet CodeBuddy CN."
       },
       "refreshAll": "Obnovit vše",
       "refreshSuccess": "Obnoveno",
@@ -795,6 +809,24 @@
         "inProgress": "Připojování…",
         "success": "Připojeno k Codex",
         "failed": "Nepodařilo se připojit k Codex: {{error}}"
+      },
+      "authorizationBrowser": {
+        "custom": "Vlastní prohlížeč…",
+        "programPath": "Cesta k prohlížeči",
+        "chooseProgram": "Vybrat aplikaci prohlížeče",
+        "invalidProgram": "Vyberte existující aplikaci nebo spustitelný soubor.",
+        "pickerFailed": "Výběr souboru se nepodařilo otevřít.",
+        "choose": "Vybrat prohlížeč",
+        "open": "Otevřít v aplikaci {{name}}",
+        "systemDefault": "Výchozí prohlížeč systému",
+        "remember": "Zapamatovat pro tento účet",
+        "empty": "Nenalezen žádný podporovaný prohlížeč.",
+        "loadFailed": "Nainstalované prohlížeče se nepodařilo načíst.",
+        "missing": "Vybraný prohlížeč není dostupný. Vyberte jiný.",
+        "saveFailed": "Výběr prohlížeče se nepodařilo uložit.",
+        "invalidLink": "Zadejte platný odkaz HTTP nebo HTTPS.",
+        "rememberPlatform": "Zapamatovat volbu pro tuto platformu",
+        "launchFailed": "Prohlížeč se nepodařilo otevřít. Zkuste to znovu."
       }
     },
     "sessionSharing": {
@@ -1280,7 +1312,8 @@
       "syncThreadsNeedTwo": "Pro synchronizaci vláken jsou potřeba alespoň dvě instance",
       "launchPrepared": "Příkaz ke spuštění je připraven",
       "codexManagedStoreLaunchUnsafe": "Windows Store nedokáže spolehlivě předat adresář instance, proto bylo otevření výchozího účtu zablokováno. Přepněte tuto instanci na spouštění přes CLI a zkuste to znovu. Podrobnosti: {{detail}}",
-      "speedUpdated": "Rychlost aktualizována"
+      "speedUpdated": "Rychlost aktualizována",
+      "accountAppliesOnLaunch": "Účet uložen. Spusťte nebo restartujte tuto instanci, aby se změna projevila."
     },
     "accountLease": {
       "title": "Spouštění instance Codex",
@@ -1397,6 +1430,21 @@
     }
   },
   "settings": {
+    "storageOverview": {
+      "title": "Přehled úložiště",
+      "estimated": "Odhad využití",
+      "available": "Volné místo na disku {{size}}",
+      "updated": "Čas kontroly {{date}}",
+      "partial": "Kontrola nebyla dokončena. Zobrazeny jsou dosud změřené hodnoty.",
+      "host": "Data Cockpit Tools",
+      "worktrees": "Pracovní stromy",
+      "sessions": "Relace",
+      "runtimes": "Běhová prostředí",
+      "caches": "Mezipaměti",
+      "other": "Ostatní",
+      "deletedEstimate": "Odhad odstraněné velikosti {{size}}",
+      "freeSpaceChange": "Změna volného místa na disku {{size}}"
+    },
     "instanceCleanup": {
       "title": "Úklid instancí",
       "description": "Ručně prohledejte složky spravovaných instancí a odstraňte data, na která neodkazují konfigurace instancí ani běžící procesy. Nic se nemaže automaticky.",
@@ -1445,6 +1493,7 @@
       "autoRefresh": "Automatické obnovení kvóty Antigravity IDE",
       "codexAutoRefresh": "Automatické obnovení kvóty Codex",
       "autoRefreshDesc": "Frekvence aktualizace na pozadí",
+      "antigravityAutoRefreshDesc": "Zjišťuje kvótu přes rozhraní API Googlu v nastaveném intervalu. Chcete-li tyto dotazy zastavit, vypněte automatické obnovování i probouzení při obnovení kvóty. Při živé synchronizaci ukazatele kvóty se aktivní účet vynechává.",
       "codexAutoRefreshDesc": "Frekvence aktualizace na pozadí",
       "autoRefreshDisabled": "Zakázáno",
       "autoRefreshCustom": "Vlastní...",
@@ -1659,6 +1708,8 @@
       "terminalSystem": "Systémový výchozí",
       "terminalSystemWindowsCompatibility": "Systémová kompatibilita (PowerShell)",
       "currentAccountRefreshRequiresAutoRefresh": "Pro nastavení obnovení aktuálního účtu nejprve zapněte „Automatické obnovení kvóty“.",
+      "currentAccountRefreshManagedByQuotaCapsule": "Ukazatel kvóty aktualizuje živě. Při přerušení se obnoví aktualizace na pozadí.",
+      "currentAccountRefreshQuotaCapsuleActiveDisabledFallback": "Živé aktualizace jsou aktivní přes ukazatel kvóty. Zapněte „Automatické obnovení kvóty“ jen tehdy, chcete-li záložní kontrolu na pozadí při odpojení.",
       "codebuddyCnAppPath": "Cesta k aplikaci CodeBuddy CN",
       "codebuddyCnAppPathDesc": "Pokud je prázdné, použije se výchozí cesta",
       "codebuddyCnAppPathPlaceholder": "Výchozí cesta",
@@ -1703,7 +1754,7 @@
       "claudeAutoRefresh": "Automatická obnova kvóty Claude",
       "claudeAutoRefreshDesc": "Automaticky na pozadí obnovuje mezipaměť kvóty účtů Claude.",
       "claudeShareCodeSessionsOnSwitch": "Synchronizovat relace Code při přepnutí účtu",
-      "claudeShareCodeSessionsOnSwitchDesc": "Sdílí seznam relací Code mezi místními účty při přepnutí výchozího profilu Claude Desktop v macOS.",
+      "claudeShareCodeSessionsOnSwitchDesc": "Sdílí seznam relací Code mezi místními účty při přepnutí výchozího profilu Claude Desktop v macOS a Windows.",
       "claudeAppPath": "Cíl spuštění Claude Desktop",
       "claudeAppPathDesc": "Výchozí profil může použít cíl Microsoft Store; více instancí potřebuje skutečný Claude.exe.",
       "tokenKeeper": "Udržení auth",
@@ -2141,6 +2192,35 @@
       "skinName": "Název motivu",
       "manageSkin": "Spravovat motiv: {{name}}",
       "deleteSkinConfirm": "Smazat „{{name}}“? Smazání aktivního motivu obnoví výchozí pozadí."
+    },
+    "commandLine": {
+      "title": "Nástroje příkazové řádky",
+      "description": "Pomocí cockpit-cli můžete zobrazit účty a kvóty a přepínat účty.",
+      "notInstalled": "Příkaz není nainstalován",
+      "notBundled": "Toto sestavení nemá CLI",
+      "onPath": "Dostupné v PATH",
+      "offPath": "Nainstalováno mimo PATH",
+      "pathUnknown": "Stav PATH není znám",
+      "hostReady": "Připojení k aplikaci připraveno",
+      "hostUnavailable": "Připojení k aplikaci nedostupné",
+      "update": "Aktualizovat příkaz",
+      "install": "Nainstalovat příkaz",
+      "addToPath": "Přidat do PATH",
+      "verify": "Příkazem v terminálu ověříte spojení s aplikací.",
+      "error": "Nástroje příkazové řádky: {{error}}",
+      "shadowed": "Přednost má jiný cockpit-cli: {{path}}",
+      "aiSetup": "Připojení klienta AI",
+      "copySetupPrompt": "Kopírovat postup",
+      "mcpTitle": "Místní MCP",
+      "skillTitle": "Dovednost",
+      "copyMcpPrompt": "Kopírovat pokyn pro MCP",
+      "copySkillPrompt": "Kopírovat pokyn k instalaci",
+      "mcpPrompt": "Přidej níže uvedený server cockpit-tools do stávající konfigurace MCP ve formátu aktuálního klienta AI. Zachovej ostatní servery a ověř připojení voláním check_connection.",
+      "skillPrompt": "Spusť níže uvedený příkaz, ulož výstup jako cockpit-local/SKILL.md do adresáře dovedností aktuálního klienta AI a ověř, že klient dovednost rozpozná.",
+      "copyCodexMcp": "Kopírovat Codex",
+      "copyJsonMcp": "Kopírovat MCP JSON",
+      "exportSkill": "Exportovat dovednost",
+      "skillExported": "Dovednost exportována"
     }
   },
   "appPath": {
@@ -2180,6 +2260,66 @@
     }
   },
   "accounts": {
+    "agyQuota": {
+      "regionIneligible": "Oblast není podporována",
+      "regionExplanation": "Tento účet není způsobilý, protože Antigravity ve vaší oblasti zatím není dostupné.",
+      "cliRequired": "CLI není nainstalované",
+      "cliOutdated": "CLI je zastaralé",
+      "authRequired": "CLI vyžaduje přihlášení",
+      "subscriptionRequired": "Je nutné aktivní předplatné",
+      "identityMismatch": "Účet CLI nesouhlasí",
+      "cliIo": "CLI se nepodařilo spustit",
+      "cliTimeout": "Vypršel časový limit CLI",
+      "invalidResponse": "Neplatná odpověď CLI",
+      "cliFailed": "Dotaz agy selhal",
+      "details": "Podrobnosti",
+      "exitCode": "Návratový kód {{code}}",
+      "originalError": "Původní chyba",
+      "legacyQuotaShown": "Zobrazuje se kvóta ze staršího API.",
+      "legacyFailed": "Chyba staršího API",
+      "legacyEmpty": "Starší API nevrátilo kvótu.",
+      "legacySource": "Starší API",
+      "install": {
+        "bannerMissingTitle": "Doporučujeme nainstalovat Antigravity CLI (agy) pro oficiální kvóty",
+        "bannerOutdatedTitle": "agy v{{current}} je zastaralé (vyžadováno v{{minimum}}+)",
+        "bannerDesc": "Oficiální agy přesně ověřuje dostupnost regionu, předplatné a sdílená okna kvót. Bez něj se automaticky použije starší API.",
+        "installAction": "Nainstalovat agy",
+        "upgradeAction": "Aktualizovat agy",
+        "configureAction": "Nastavit cestu",
+        "setupFromErrorAction": "Nainstalovat / nastavit agy",
+        "dismissAction": "Skrýt",
+        "installingShort": "Instalace...",
+        "modalTitle": "Instalace a nastavení Antigravity CLI (agy)",
+        "statusLabel": "Aktuální stav",
+        "statusReady": "Připraveno (v{{version}})",
+        "statusOutdated": "Zastaralé (v{{version}})",
+        "minimumVersionLabel": "Minimální verze",
+        "currentPathLabel": "Aktivní cesta",
+        "defaultPathLabel": "Výchozí umístění",
+        "autoSectionTitle": "Instalovat z oficiálního zdroje",
+        "autoSectionDesc": "Stáhne agy z oficiálního kanálu Google, ověří otisk SHA-512 i verzi a atomicky jej uloží bez opakovaného stahování kompatibilních verzí.",
+        "manualSectionTitle": "Použít existující místní soubor",
+        "manualSectionDesc": "Pokud již máte agy v jiné složce, vyberte nebo vyhledejte cestu zde (synchronizováno s obecným i rychlým nastavením).",
+        "recheckAction": "Znovu ověřit",
+        "refreshQuotaNow": "Obnovit všechny kvóty",
+        "phaseChecking": "Kontrola oficiálního manifestu...",
+        "phaseDownloading": "Stahování oficiálního balíčku...",
+        "phaseDownloadingVersion": "Stahování agy v{{version}}...",
+        "phaseVerifying": "Ověřování kontrolního součtu SHA-512...",
+        "phaseInstalling": "Ověřování binárky a instalace...",
+        "errors": {
+          "busy": "Jiná instalace agy již probíhá. Zkuste to za chvíli znovu.",
+          "timeout": "Vypršel čas připojení nebo stahování. Zkontrolujte síť či proxy.",
+          "network": "Nelze se spojit s oficiálním serverem. Zkontrolujte síť/proxy nebo instalujte v terminálu.",
+          "checksum": "Ověření SHA-512 selhalo. Instalace byla zrušena a dočasné soubory smazány.",
+          "permission": "Chybí oprávnění k zápisu do cílové složky. Upravte práva nebo zvolte jinou cestu.",
+          "unsupportedPlatform": "Vestavěná instalace není pro tuto architekturu dostupná. Postupujte podle oficiálního návodu.",
+          "invalidPackage": "Oficiální manifest nebo archiv je neplatný. Zkuste to později.",
+          "verifyFailed": "Stažený soubor agy nelze v tomto systému spustit. Původní soubory zůstaly zachovány.",
+          "generic": "Instalace agy selhala: {{error}}"
+        }
+      }
+    },
     "recycleBinDescription": "Smazané účty zůstávají uložené místně a lze je obnovit nebo exportovat. Obnovení automaticky nepřepne aktivní účet ani nespustí klienta.",
     "autoSwitch": {
       "notificationTitle": "Účet Antigravity byl automaticky přepnut",
@@ -2376,6 +2516,7 @@
       "success": "OAuth autorizováno",
       "failed": "OAuth autorizace selhala: {{error}}",
       "hint": "Doporučujeme dokončit Google OAuth v prohlížeči.",
+      "pendingEmailPlaceholder": "Zadejte e-mail účtu Google",
       "start": "Spustit OAuth autorizaci",
       "continue": "Autorizováno, pokračovat",
       "linkLabel": "Autorizační odkaz",
@@ -2522,6 +2663,10 @@
       "claudeAndGptModels": "Modely Claude a GPT",
       "weeklyLimit": "Týdenní limit",
       "fiveHourLimit": "5h limit"
+    },
+    "desktopInstanceUsage": {
+      "mainConflict": "Hlavní instance Antigravity používá tento účet. Vyberte jiný účet pro vedlejší instanci.",
+      "namedConflict": "Spuštěná vedlejší instance Antigravity používá tento účet. Vyberte jiný účet pro hlavní instanci."
     }
   },
   "overview": {
@@ -2625,6 +2770,7 @@
     "refreshFailed": "Obnovení se nezdařilo"
   },
   "wakeup": {
+    "networkNotice": "Spuštění úlohy probuzení nebo testu odesílá požadavky na modely Googlu. Může vyvolat dodatečné ověření nebo dočasné omezení účtu.",
     "failureAlert": {
       "title": "Úloha probuzení selhala"
     },
@@ -2677,6 +2823,7 @@
     "historyPromptLabel": "Výzva: {{prompt}}",
     "errorUi": {
       "acpCliUnavailable": "Pro použití ACP nainstalujte nebo aktualizujte Antigravity CLI.",
+      "acpProbeTimeout": "Vypršel časový limit kontroly podpory ACP v Antigravity CLI. Zkuste to později.",
       "acpAuthRequired": "Znovu autorizujte tento účet Antigravity pro ACP.",
       "acpTimeout": "Vypršel časový limit probuzení přes ACP.",
       "acpInteractive": "ACP při probuzení požádal o nástroj nebo vstup uživatele.",
@@ -3369,8 +3516,7 @@
         "normal": "Běžný režim",
         "incognito": "Anonymní režim",
         "unavailable": "Nebyl nalezen prohlížeč s anonymním režimem.",
-        "sessionInvalid": "Platnost přihlašovacího odkazu vypršela. Obnovte jej a zkuste to znovu.",
-        "launchFailed": "Prohlížeč se nepodařilo otevřít. Zkuste to znovu."
+        "sessionInvalid": "Platnost přihlašovacího odkazu vypršela. Obnovte jej a zkuste to znovu."
       }
     },
     "token": {
@@ -6655,7 +6801,7 @@
         "route_direct": "Vynucené přímé spojení",
         "route_env": "Klientský soubor .env",
         "route_environment": "Zděděné prostředí",
-        "route_system": "Proxy Windows",
+        "route_system": "Systémový proxy server",
         "route_network": "Výchozí síťová trasa",
         "route_unknown": "Dosud neurčeno",
         "progressCountries": "Očekáváno: {{expected}} · Zjištěno: {{actual}}",
@@ -6667,7 +6813,7 @@
         "source_saved": "Uloženo pro tento účet",
         "source_env": "Soubor .env klienta",
         "source_environment": "Zděděné proměnné",
-        "source_system": "Systémová proxy Windows",
+        "source_system": "Systémový proxy server",
         "source_none": "Nenalezena výslovná proxy",
         "source_unknown": "Nerozpoznáno",
         "hint": "Pouze HTTP_PROXY, HTTPS_PROXY, ALL_PROXY a NO_PROXY. Použijí se při příštím spuštění z Cockpitu s nastavením klienta; ostatní položky .env zůstanou zachovány.",
@@ -7004,6 +7150,7 @@
       "noCredit": "Žádný dostupný reset",
       "pending": "Čeká na potvrzení",
       "unconfirmed": "Výsledek nepotvrzen",
+      "rejected": "Požadavek zamítnut; nebyla použita žádná karta",
       "manual": "Ruční použití",
       "expiry": "Automaticky · vypršení",
       "weekly": "Automaticky · týdenní limit",
@@ -7227,7 +7374,12 @@
       "scopeAnyGroup": "Libovolná skupina modelů",
       "scopeSelectedGroups": "Vybrané skupiny modelů",
       "selectedGroups": "Vybrané skupiny",
-      "selectedGroupsEmpty": "Žádné dostupné skupiny modelů"
+      "selectedGroupsEmpty": "Žádné dostupné skupiny modelů",
+      "claudeFamily": "Sledovat kvótu modelů Claude",
+      "antigravityFamily": "Sledovat kvótu modelů Antigravity (Gemini / Carbon)",
+      "familyThreshold": "Samostatný práh (%)",
+      "familyThresholdInherit": "Použít stávající prahy",
+      "familyThresholdHint": "Ponechte prázdné pro použití společných a 5hodinových / týdenních prahů výše. Samostatný práh platí pro všechna období kvóty dané rodiny. Zakázané rodiny se nezahrnují do spouštění, kontroly kandidátů ani řazení; kredity se nadále kontrolují samostatně."
     },
     "quotaAlert": {
       "title": "Upozornění na kvótu",
@@ -8279,7 +8431,26 @@
     },
     "syncFailed": "Synchronizace selhala: {{error}}",
     "syncSuccess": "{{count}} účtů bylo synchronizováno s WorkBuddy",
-    "syncToWorkbuddy": "Synchronizovat s WorkBuddy"
+    "syncToWorkbuddy": "Synchronizovat s WorkBuddy",
+    "injectToEditors": "Vložit stav přihlášení",
+    "injectConfirm": "Tím se stav přihlášení aktuálního účtu zapíše do cíle. Pokračovat?",
+    "injectConfirmCli": "Před pokračováním ukončete spuštěné relace CodeBuddy CLI. Přihlášení vybraného účtu se uloží pro celý počítač a cbc ho použije při příštím spuštění. Pokračovat?",
+    "injectHint": "Zapíše stav přihlášení aktuálního účtu do cíle (plugin VS Code / IDE JetBrains / CLI) bez ukončení běžícího programu. Aktuální instance stále používá původní účet; pro nový účet je nutný restart (VS Code: do 24 hodin; cbc: ukončete a spusťte znovu).",
+    "injectToVSCodeExt": "Vlozit do pluginu VS Code",
+    "injectToJetBrains": "Vlozit do JetBrains IDE",
+    "injectToCli": "Vložit do CLI (cbc)",
+    "injectResult": {
+      "vscodeExt": "Stav prihlaseni {{account}} (plugin CodeBuddy pro VS Code) byl zapsan. {{hint}}.",
+      "jetbrains": "Stav prihlaseni {{account}} (JetBrains IDE) byl zapsan. {{hint}}.",
+      "cli": "Stav přihlášení pro {{account}} byl zapsán (CodeBuddy CLI). {{hint}}.",
+      "unknown": "Stav prihlaseni {{account}} byl zapsan. {{hint}}."
+    },
+    "injectReloadHint": {
+      "restartVscode24h": "Restartujte VS Code, aby se zmeny projevily, do 24 hodin",
+      "restartIde": "Restartujte IDE, aby se zmeny projevily",
+      "restartCli": "Nově spuštěný cbc to použije hned; běžící cbc je nutné restartovat, jinak obnovení tokenu toto vložení přepíše",
+      "unknown": "Restartujte editor, aby se zmeny projevily"
+    }
   },
   "workbuddyAi": {
     "search": "Hledat účty WorkBuddy AI",
@@ -8305,6 +8476,10 @@
   "workbuddy": {
     "errors": {
       "nodeAppPath": "Tato cesta odkazuje na běhové prostředí Node ({{path}}). Vyberte WorkBuddy.exe.",
+      "keyBindingUnavailable": "Nainstalovaná verze WorkBuddy nepodporuje načítání šifrovacího klíče na pozadí. Aktualizujte WorkBuddy na verzi 5.12.0 nebo novější a zkuste to znovu.",
+      "keyPreparing": "Šifrovací klíč WorkBuddy se připravuje. Zkuste to za chvíli znovu.",
+      "keyReadTimedOut": "Vypršel časový limit pro načtení šifrovacího klíče WorkBuddy. Zkuste to znovu.",
+      "keyWorkerFailed": "Načítání šifrovacího klíče WorkBuddy se nepodařilo spustit. Zkuste to znovu.",
       "keyProcessFailed": "Oficiální klíč WorkBuddy se nepodařilo načíst. Přihlašovací údaje zůstaly beze změny. Ověřte v nastavení cestu ke klientovi ({{path}}) a poté zkontrolujte aktualizace."
     },
     "desktopEdition": "WorkBuddy (čínská edice)",
@@ -9957,6 +10132,30 @@
     "saved": "Uloženo. Platí pro nové požadavky."
   },
   "antigravityTokenUsage": {
+    "activity": {
+      "previous": "Předchozí stránka",
+      "next": "Další stránka",
+      "title": "Využití po minutách",
+      "count": "Počet záznamů: {{formatted}}",
+      "description": "Řádky seskupují požadavky podle minuty, konverzace, modelu a poskytovatele. Jednotlivé požadavky zobrazíte otevřením konverzace.",
+      "time": "Čas",
+      "source": "Instance / zdroj",
+      "allSources": "Všechny zdroje",
+      "main": "Hlavní instance desktopu",
+      "secondary": "Vedlejší instance desktopu {{number}}",
+      "modelProvider": "Model / poskytovatel",
+      "newInput": "Necachovaný vstup",
+      "cacheRead": "Čtení cache",
+      "cacheWrite": "Zápis cache",
+      "cacheHit": "Zásahy mezipaměti",
+      "cacheFormula": "Čtené tokeny z mezipaměti ÷ (vstup bez mezipaměti + zápis + čtení), podle vykázaných tokenů.",
+      "estimated": "Odhad tokenů",
+      "loading": "Načítání využití…",
+      "empty": "Zvoleným filtrům neodpovídá žádné využití.",
+      "page": "Strana {{page}} z {{total}}",
+      "hourly": "Využití po hodinách",
+      "unknownTime": "Čas nezaznamenán"
+    },
     "context": {
       "requestContext": "Kontext požadavku",
       "coverage": "{{reported}} zaznamenáno · {{estimated}} odhadnuto · {{missing}} chybí",
@@ -10016,7 +10215,10 @@
       "label": "Složka dat:",
       "customBadge": "Vlastní",
       "choose": "Změnit složku",
-      "reset": "Obnovit výchozí"
+      "reset": "Obnovit výchozí",
+      "instanceDirs": "Zahrnuté datové složky vedlejších instancí: {{count}}",
+      "instanceDirs_one": "Zahrnuté datové složky vedlejších instancí: {{count}}",
+      "instanceDirs_other": "Zahrnuté datové složky vedlejších instancí: {{count}}"
     },
     "actions": {
       "refresh": "Obnovit",
@@ -10415,11 +10617,60 @@
     }
   },
   "antigravity": {
+    "ssh": {
+      "description": "Při změně účtu Antigravity synchronizovat účet na vybrané připojené hostitele SSH.",
+      "configured": "Nastavení hostitelé: {{count}}",
+      "modalHint": "Vyberte hostitele SSH, kteří se mají synchronizovat při změně účtu Antigravity.",
+      "hosts": "Hostitelé SSH",
+      "selected": "Vybráno: {{count}}",
+      "noHosts": "Nebyli nalezeni připojení hostitelé SSH Antigravity.",
+      "offlineHint": "Nastavení odpojených hostitelů zůstane uložené. Po opětovném připojení se mohou synchronizovat při další změně účtu.",
+      "confirmAgain": "Potvrdit znovu",
+      "limit": "Lze vybrat nejvýše {{count}} hostitelů.",
+      "loadFailed": "Nastavení synchronizace SSH se nepodařilo načíst.",
+      "discoveryFailed": "Připojení SSH se nepodařilo ověřit. Obnovte seznam a zkuste to znovu.",
+      "saveFailed": "Nastavení synchronizace SSH se nepodařilo uložit.",
+      "stale": "Nastavení se změnilo. Otevřete toto okno znovu.",
+      "targetChanged": "Vybraného hostitele se nepodařilo ověřit. Obnovte seznam a potvrďte jeho identitu.",
+      "synced": "Synchronizováno hostitelů SSH: {{count}}",
+      "restartHint": "Služba Antigravity se na každém vybraném hostiteli restartuje. Běžící agenti a terminály mohou být přerušeni.",
+      "failed": "Přepnutí účtu přes SSH se nepodařilo ověřit. Před dalším pokusem zkontrolujte okno SSH.",
+      "status": {
+        "offline": "Odpojeno",
+        "changed": "Identita se změnila",
+        "unverified": "Identitu se nepodařilo ověřit"
+      },
+      "outcome": {
+        "reconnect": "Přihlašovací údaje pro {{host}} byly aktualizovány. Připojte se znovu v jeho okně SSH.",
+        "unverified": "Přihlašovací údaje pro {{host}} byly aktualizovány. Zkontrolujte účet v jeho okně SSH.",
+        "manualSignIn": "Přihlaste se k vybranému účtu Google v okně SSH hostitele {{host}}.",
+        "incompatible": "Nepodařilo se ověřit, zda služba Antigravity na {{host}} podporuje automatické přepínání účtů.",
+        "busy": "Služba Antigravity na {{host}} je zaneprázdněna. Zkuste to za chvíli znovu.",
+        "unavailable": "Aktivní připojení k {{host}} se nepodařilo potvrdit. Zkontrolujte jeho okno SSH a zkuste to znovu.",
+        "failed": "Přepnutí účtu na {{host}} se nepodařilo ověřit. Před dalším pokusem zkontrolujte jeho okno SSH.",
+        "offline": "Hostitel {{host}} byl přeskočen, protože je odpojený.",
+        "identityChanged": "Identita hostitele {{host}} se změnila nebo ji nelze ověřit. Potvrďte ji znovu v nastavení synchronizace SSH.",
+        "interrupted": "Synchronizace s hostitelem {{host}} byla přerušena. Zkontrolujte jeho okno SSH.",
+        "cancelled": "Synchronizace s hostitelem {{host}} byla zrušena."
+      }
+    },
     "proxy": {
       "followHint": "Použije globální proxy z nastavení; při vypnutí se použije výchozí síť.",
       "independentHint": "Platí pouze pro tento účet a má přednost před globálním proxy.",
       "quotaHint": "Po uložení použije další obnovení kvóty tento proxy server.",
-      "invalidUrl": "Nepodporovaná adresa proxy. Podporovány jsou pouze protokoly http, https, socks5 a socks5h.",
+      "sourceLabel": "Typ výstupu",
+      "sourceResource": "Uzel zdroje",
+      "sourceDirect": "Přímá adresa",
+      "directHint": "Podporuje HTTP, HTTPS, SOCKS5 a SOCKS5H s volitelným uživatelským jménem a heslem. Přihlašovací údaje se šifrují a v seznamu účtů se nezobrazují.",
+      "directAuthSaved": "Přihlašovací údaje jsou uloženy. Ponechte uživatelské jméno a heslo prázdné, chcete-li je zachovat.",
+      "directAuthRequired": "Při zadání hesla je nutné zadat i uživatelské jméno.",
+      "entryUnavailable": "Místní vstup proxy se nepodařilo spustit; předchozí nastavení zůstalo zachováno. Zkuste to později nebo restartujte Cockpit.",
+      "showPassword": "Zobrazit heslo",
+      "hidePassword": "Skrýt heslo",
+      "authBadge": "S ověřením",
+      "legacyNotice": "Tento účet stále používá starou proxy URL, která platí jen pro CLI čtoucí proměnné prostředí.",
+      "legacyMigrate": "Použít přímou adresu",
+      "invalidUrl": "Neplatná adresa proxy. Podporovány jsou pouze http, https, socks5 a socks5h; je nutné zadat hostitele a port.",
       "restartHint": "Po prvním navázání, zrušení vazby nebo změně účtu restartujte Antigravity. Chyba proxy nikdy nepřejde na přímé připojení.",
       "hostHint": "Nechte Cockpit spuštěný. Po jeho restartu spusťte klienta znovu přes Cockpit, aby se obnovil vstup proxy."
     }

@@ -472,6 +472,11 @@ struct LoadProjectResponse {
 }
 
 impl LoadProjectResponse {
+    fn subscription_tier(&self) -> Option<String> {
+        self.paid_tier.as_ref().and_then(Tier::resolved_identifier)
+            .or_else(|| self.current_tier.as_ref().and_then(Tier::resolved_identifier))
+    }
+
     fn current_gcp_tos(&self) -> Option<bool> {
         let current = self.current_tier.as_ref()?;
         current.uses_gcp_tos.or_else(|| {
@@ -518,7 +523,7 @@ impl Tier {
         .into_iter()
         .flatten()
         .map(str::trim)
-        .find(|value| !value.is_empty())
+        .find(|value| !value.is_empty() && !value.eq_ignore_ascii_case("unknown"))
         .map(str::to_string)
     }
 }
@@ -722,6 +727,51 @@ pub struct ProjectMetadataResult {
     pub is_gcp_tos: Option<bool>,
 }
 
+fn load_code_assist_request(
+    client: &reqwest::Client,
+    base_url: &str,
+    access_token: &str,
+    project_id: Option<&str>,
+    user_agent: &str,
+    api_client: &str,
+) -> reqwest::RequestBuilder {
+    client
+        .post(format!("{base_url}/{LOAD_CODE_ASSIST_PATH}"))
+        .bearer_auth(access_token)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .header(reqwest::header::USER_AGENT, user_agent)
+        .header("x-goog-api-client", api_client)
+        .header(reqwest::header::ACCEPT, "*/*")
+        .header(reqwest::header::ACCEPT_ENCODING, "gzip, deflate, br")
+        .json(&build_load_code_assist_payload(project_id))
+}
+
+/// Read the active paid/current tier without onboarding the account or querying legacy quota.
+pub(super) async fn read_subscription_tier(
+    client: &reqwest::Client,
+    token: &TokenData,
+) -> Result<Option<String>, String> {
+    let ctx = QuotaCloudCodeContext::from_token(token);
+    let response = load_code_assist_request(
+        client,
+        &resolve_cloud_code_base_url(&ctx),
+        &token.access_token,
+        ctx.preferred_project_id.as_deref(),
+        &load_code_assist_user_agent(),
+        &load_code_assist_x_goog_api_client(),
+    )
+    .send()
+    .await
+    .map_err(|error| error.without_url().to_string())?
+    .error_for_status()
+    .map_err(|error| error.without_url().to_string())?;
+    let data: LoadProjectResponse = response
+        .json()
+        .await
+        .map_err(|error| error.without_url().to_string())?;
+    Ok(data.subscription_tier())
+}
+
 /// 获取项目 ID、订阅类型和积分信息（优先使用 token 中的 project_id / is_gcp_tos 上下文）
 pub async fn fetch_project_id_for_token(
     token: &TokenData,
@@ -751,6 +801,16 @@ pub async fn fetch_project_metadata_for_token(
 ) -> ProjectMetadataResult {
     let ctx = QuotaCloudCodeContext::from_token(token);
     fetch_project_metadata_with_context(&token.access_token, email, &ctx).await
+}
+
+/// Same as [`fetch_project_metadata_for_token`], routed through an account-level client.
+pub async fn fetch_project_metadata_for_token_with_client(
+    token: &TokenData,
+    email: &str,
+    client: &reqwest::Client,
+) -> ProjectMetadataResult {
+    let ctx = QuotaCloudCodeContext::from_token(token);
+    fetch_project_metadata_with_context_and_client(client, &token.access_token, email, &ctx).await
 }
 
 pub async fn fetch_project_id_with_context(
@@ -815,19 +875,9 @@ async fn fetch_project_metadata_with_context_and_client(
             x_goog_api_client
         ));
 
-        let response = client
-            .post(format!("{}/{}", base_url, LOAD_CODE_ASSIST_PATH))
-            .bearer_auth(access_token)
-            .header(reqwest::header::CONTENT_TYPE, "application/json")
-            .header(reqwest::header::USER_AGENT, &ua)
-            .header("x-goog-api-client", &x_goog_api_client)
-            .header(reqwest::header::ACCEPT, "*/*")
-            .header(reqwest::header::ACCEPT_ENCODING, "gzip, deflate, br")
-            .json(&build_load_code_assist_payload(
-                preferred_project_id.as_deref(),
-            ))
-            .send()
-            .await;
+        let response = load_code_assist_request(
+            client, &base_url, access_token, preferred_project_id.as_deref(), &ua, &x_goog_api_client,
+        ).send().await;
 
         match response {
             Ok(res) => {
@@ -1168,6 +1218,7 @@ fn build_quota_data_from_response(
 }
 
 pub(crate) struct ComposerQuotaSnapshot {
+    pub complete: bool,
     pub email: Option<String>,
     pub quota: QuotaData,
 }
@@ -1212,6 +1263,7 @@ pub(crate) fn quota_data_from_composer_snapshot(
         .map(str::to_string);
 
     let mut models = std::collections::HashMap::new();
+    let mut model_quotas_valid = true;
     if let Some(configs) = status_root
         .and_then(|root| root.get("cascadeModelConfigData"))
         .and_then(|data| data.get("clientModelConfigs"))
@@ -1219,11 +1271,6 @@ pub(crate) fn quota_data_from_composer_snapshot(
     {
         for config in configs {
             let Some(quota_info) = config.get("quotaInfo") else {
-                continue;
-            };
-            let Some(remaining_fraction) =
-                quota_info.get("remainingFraction").and_then(Value::as_f64)
-            else {
                 continue;
             };
             let reset_time = quota_info
@@ -1259,6 +1306,13 @@ pub(crate) fn quota_data_from_composer_snapshot(
             if !is_relevant {
                 continue;
             }
+            let Some(remaining_fraction) =
+                quota_info.get("remainingFraction").and_then(Value::as_f64)
+            else {
+                model_quotas_valid = false;
+                continue;
+            };
+            model_quotas_valid &= (0.0..=1.0).contains(&remaining_fraction);
             let key = if lower_id.contains("gemini") || lower_id.contains("claude") {
                 lower_id
             } else if let Some(label) = display_name.as_deref() {
@@ -1279,6 +1333,27 @@ pub(crate) fn quota_data_from_composer_snapshot(
         }
     }
 
+    let model_quotas_complete = model_quotas_valid && !models.is_empty();
+    let summary_buckets_valid = summary_body
+        .as_ref()
+        .and_then(|summary| summary.get("groups"))
+        .and_then(Value::as_array)
+        .is_some_and(|groups| {
+            groups.iter().all(|group| {
+                group
+                    .get("buckets")
+                    .and_then(Value::as_array)
+                    .is_some_and(|buckets| {
+                        !buckets.is_empty()
+                            && buckets.iter().all(|bucket| {
+                                bucket
+                                    .get("remainingFraction")
+                                    .and_then(Value::as_f64)
+                                    .is_some_and(|fraction| (0.0..=1.0).contains(&fraction))
+                            })
+                    })
+            })
+        });
     let quota = build_quota_data_from_response(
         QuotaResponse { models },
         subscription_tier,
@@ -1290,7 +1365,17 @@ pub(crate) fn quota_data_from_composer_snapshot(
     if quota.models.is_empty() && quota.quota_summary_groups.is_none() {
         return None;
     }
-    Some(ComposerQuotaSnapshot { email, quota })
+    let complete = model_quotas_complete
+        && summary_buckets_valid
+        && quota
+            .quota_summary_groups
+            .as_ref()
+            .is_some_and(|groups| !groups.is_empty());
+    Some(ComposerQuotaSnapshot {
+        complete,
+        email,
+        quota,
+    })
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]

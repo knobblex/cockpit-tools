@@ -7,6 +7,7 @@
     "standaloneAcpAccountChanged": "تغير الحساب النشط. اختر الحساب المراد مزامنته مجددًا.",
     "standaloneAcpRelativeHome": "اضبط GEMINI_HOME على مسار مطلق.",
     "desktopLanguage": "لغة واجهة سطح المكتب",
+    "desktopLanguageTooltip": "يغيّر لغة واجهة تطبيق سطح المكتب محليًا فقط، من دون إرسال طلبات إلى Google.",
     "desktopLanguageEnglish": "الإنجليزية",
     "desktopLayout": "تخطيط الواجهة",
     "desktopLayoutEngineering": "هندسة البرمجيات",
@@ -17,8 +18,15 @@
     "desktopPermissionAuto": "تلقائي",
     "desktopPermissionTurbo": "تلقائي بالكامل",
     "desktopQuotaCapsule": "مؤشر الحصة",
+    "desktopQuotaCapsuleRecommended": "موصى به",
+    "desktopQuotaCapsuleTooltip": "يُحدّث الحصة تلقائياً داخل Cockpit عبر قراءة الحالة من تطبيق Antigravity النشط دون الاعتماد على التحديث التلقائي في Cockpit. يعمل أيضاً عند تعطيل \"التحديث التلقائي للحصة\".",
+    "desktopQuotaCapsuleEnabledTooltip": "يعمل فقط عند تشغيل Antigravity باستخدام Cockpit Tools.",
     "restoreDesktopDefaults": "استعادة إعدادات العميل",
     "desktopSettingsHint": "يُطبَّق التخطيط والأذونات المحلية عند تشغيل Antigravity من Cockpit Tools.",
+    "showCommonSettings": "إظهار الإعدادات الشائعة",
+    "showCommonSettingsHint": "اعرض لغة تطبيق سطح المكتب والتخطيط والأذونات وكبسولة الحصة في نظرة عامة على الحسابات.",
+    "hideCommonSettings": "إغلاق الإعدادات الشائعة",
+    "hideCommonSettingsConfirm": "يؤدي هذا إلى إخفاء الإعدادات الشائعة من نظرة عامة على الحسابات. لإظهارها من جديد، فعّل «إظهار الإعدادات الشائعة» من الإعدادات السريعة في أعلى اليمين.",
     "desktopLanguageChinese": "الصينية المبسطة",
     "initializeTitle": "يحتاج Antigravity IDE إلى التهيئة",
     "initializeThenSwitch": "افتح IDE مرة واحدة لتتمكّن من تبديل الحساب.",
@@ -229,6 +237,7 @@
     "inheritsPlatformHint": "يُستخدم وكيل المنصة إن كان مفعّلاً، وإلا تُستخدم إعدادات الوكيل الافتراضية."
   },
   "common": {
+    "diagnosticOriginal": "نص الخطأ الأصلي",
     "moreActions": "مزيد من الإجراءات",
     "activeFilters": "عوامل التصفية · {{count}}",
     "commonSettings": "إعدادات شائعة",
@@ -237,6 +246,7 @@
       "hostUnavailable": "شغّل تطبيق Cockpit Tools لسطح المكتب باستخدام مجلد البيانات هذا، ثم أعد المحاولة.",
       "responseTimeout": "لم يُرجع Cockpit Tools نتيجة في الوقت المحدد. تحقّق من الحالة الحالية قبل تكرار التغيير.",
       "versionMismatch": "إصدار بروتوكول أتمتة الحسابات مختلف بين CLI وتطبيق سطح المكتب. حدّثهما معًا.",
+      "hostFeatureUnavailable": "حدّث تطبيق Cockpit Tools لسطح المكتب لاستخدام هذه الميزة.",
       "unauthorized": "تعذّرت مصادقة طلب أتمتة الحسابات المحلي.",
       "invalidAccountId": "استخدم معرّف حساب من المنصة المختارة أو قائمة أعضاء خدمة API.",
       "accountNotFound": "لم يُعثر على الحساب في المنصة المختارة.",
@@ -319,6 +329,7 @@
       "localProxyUnavailable": "تعذر الاتصال بالوكيل المحلي «{{proxy}}». تحقق من تشغيل خدمة الوكيل.",
       "directConnection": "تعذر الاتصال بـ {{target}}. تحقق من الشبكة وحاول مجددًا.",
       "directTimeout": "انتهت مهلة الاتصال بـ {{target}}. تحقق من الشبكة وحاول مجددًا.",
+      "upstreamPayloadTooLarge": "رفض الخادم المصدر الطلب لأن حجمه ({{size}}) يتجاوز الحد المسموح به. اختصر سجل المحادثة أو ابدأ محادثة جديدة ثم أعد المحاولة.",
       "recoveryExhaustedLargeRequest": "أدت حالات الفشل أو انتهاء المهلة المتكررة من الخادم المصدر إلى إيقاف إعادة المحاولة التلقائية لهذا الطلب الكبير ({{size}}). قد يكون سجل المحادثة أو الصور الكبيرة قد تجاوزت مهلة الرفع أو انتظار الاستجابة؛ قم بضغط المحادثة أو بدء محادثة جديدة ثم أعد المحاولة. لا يشير هذا الخطأ إلى نفاد حصة الحساب.",
       "proxyLargeRequestTimeout": "انتهت مهلة إرسال هذا الطلب الكبير ({{size}}) إلى {{target}} عبر الوكيل «{{proxy}}» قبل استلام الاستجابة. قد يتجاوز السجل الكبير أو الصور مهلة الوكيل أو الخادم المصدر؛ قم بضغط المحادثة أو بدء محادثة جديدة أو التحقق من الوكيل.",
       "directLargeRequestTimeout": "انتهت مهلة إرسال هذا الطلب الكبير ({{size}}) إلى {{target}} قبل استلام الاستجابة. قد يتجاوز السجل الكبير أو الصور مهلة الرفع أو الخادم المصدر؛ قم بضغط المحادثة أو بدء محادثة جديدة ثم أعد المحاولة."
@@ -409,7 +420,8 @@
       "averageSpeed": "متوسط سرعة الإخراج",
       "serviceUnavailable": "خدمة API غير متاحة. أعد المحاولة.",
       "tierAdjusted": "تم التعديل إلى القياسي",
-      "averageCache": "متوسط إصابة الذاكرة"
+      "averageCache": "متوسط إصابة الذاكرة",
+      "ownerQuotaExhausted": "نفدت حصة الحساب الأصلي. انتظر تجديد حصته أو ابدأ محادثة جديدة بحساب لديه حصة متاحة."
     },
     "apiKeyAccount": "حساب API Key",
     "status": "الحالة",
@@ -684,7 +696,9 @@
         "timeoutRetry": "تحديث رابط التفويض",
         "waiting": "بانتظار التفويض...",
         "manualCallbackLabel": "إدخال رابط رد النداء يدويًا",
-        "manualCallbackPlaceholder": "الصق رابط رد النداء الكامل، مثل: http://localhost:1455/auth/callback?code=...&state=..."
+        "manualCallbackPlaceholder": "الصق رابط رد النداء الكامل، مثل: http://localhost:1455/auth/callback?code=...&state=...",
+        "devtoolsLogin": "تسجيل الدخول عبر أدوات مطوّري WeChat",
+        "devtoolsDesc": "امسح رمز QR باستخدام WeChat وأكّد تسجيل الدخول لإضافة حساب CodeBuddy CN."
       },
       "refreshAll": "تحديث الكل",
       "refreshSuccess": "تم التحديث",
@@ -795,6 +809,24 @@
         "inProgress": "جارٍ الاتصال…",
         "success": "تم الاتصال بـ Codex",
         "failed": "فشل الاتصال بـ Codex: {{error}}"
+      },
+      "authorizationBrowser": {
+        "custom": "متصفح مخصص…",
+        "programPath": "مسار تطبيق المتصفح",
+        "chooseProgram": "اختيار تطبيق المتصفح",
+        "invalidProgram": "اختر تطبيقًا موجودًا أو ملفًا قابلًا للتنفيذ.",
+        "pickerFailed": "تعذر فتح نافذة اختيار الملفات.",
+        "choose": "اختيار متصفح",
+        "open": "فتح في {{name}}",
+        "systemDefault": "متصفح النظام الافتراضي",
+        "remember": "تذكّر الاختيار لهذا الحساب",
+        "empty": "لم يتم العثور على متصفحات مدعومة.",
+        "loadFailed": "تعذر تحميل المتصفحات المثبتة.",
+        "missing": "المتصفح المحدد غير متاح. اختر متصفحًا آخر.",
+        "saveFailed": "تعذر حفظ اختيار المتصفح.",
+        "invalidLink": "أدخل رابط HTTP أو HTTPS صالحًا.",
+        "rememberPlatform": "تذكّر الاختيار لهذه المنصة",
+        "launchFailed": "تعذّر فتح المتصفح. حاول مجددًا."
       }
     },
     "sessionSharing": {
@@ -1327,7 +1359,8 @@
       "syncThreadsNeedTwo": "يلزم وجود مثيلين على الأقل لمزامنة السلاسل",
       "launchPrepared": "أمر التشغيل جاهز",
       "codexManagedStoreLaunchUnsafe": "يتعذر على Windows Store تمرير مجلد المثيل بشكل موثوق، لذا تم منع فتح الحساب الافتراضي. غيّر طريقة تشغيل هذا المثيل إلى CLI ثم أعد المحاولة. التفاصيل: {{detail}}",
-      "speedUpdated": "تم تحديث السرعة"
+      "speedUpdated": "تم تحديث السرعة",
+      "accountAppliesOnLaunch": "تم حفظ الحساب. شغّل هذه النسخة أو أعد تشغيلها لتطبيق التغيير."
     },
     "accountLease": {
       "title": "بدء تشغيل مثيل Codex",
@@ -1444,6 +1477,21 @@
     }
   },
   "settings": {
+    "storageOverview": {
+      "title": "نظرة عامة على التخزين",
+      "estimated": "الاستخدام المقدّر",
+      "available": "مساحة القرص المتاحة {{size}}",
+      "updated": "وقت الفحص {{date}}",
+      "partial": "لم يكتمل الفحص. تُعرض المساحة التي قِيست حتى الآن.",
+      "host": "بيانات Cockpit Tools",
+      "worktrees": "أشجار العمل",
+      "sessions": "الجلسات",
+      "runtimes": "بيئات التشغيل",
+      "caches": "ذاكرة التخزين المؤقت",
+      "other": "أخرى",
+      "deletedEstimate": "الحجم المحذوف المقدّر {{size}}",
+      "freeSpaceChange": "التغيّر في مساحة القرص المتاحة {{size}}"
+    },
     "instanceCleanup": {
       "title": "تنظيف النسخ",
       "description": "افحص مجلدات النسخ المُدارة يدويًا واحذف البيانات التي لا تشير إليها إعدادات النسخ أو العمليات قيد التشغيل. لن تُحذف أي بيانات تلقائيًا.",
@@ -1492,6 +1540,7 @@
       "autoRefresh": "تحديث تلقائي لحصة Antigravity IDE",
       "codexAutoRefresh": "تحديث تلقائي لحصة Codex",
       "autoRefreshDesc": "تردد التحديث التلقائي في الخلفية",
+      "antigravityAutoRefreshDesc": "يتحقق من الحصة عبر واجهة Google على فترات تحددها. لإيقاف هذا الاستعلام الدوري، عطّل التحديث التلقائي ومهام التنشيط عند إعادة ضبط الحصة. عند المزامنة المباشرة لمؤشر الحصة، يُستثنى الحساب النشط من الاستعلام.",
       "codexAutoRefreshDesc": "تردد التحديث التلقائي في الخلفية",
       "autoRefreshDisabled": "معطل",
       "autoRefreshCustom": "مخصص...",
@@ -1706,6 +1755,8 @@
       "terminalSystem": "افتراضي النظام",
       "terminalSystemWindowsCompatibility": "توافق النظام (PowerShell)",
       "currentAccountRefreshRequiresAutoRefresh": "فعّل أولاً \"التحديث التلقائي للحصة\" حتى تتمكن من إعداد تحديث الحساب الحالي.",
+      "currentAccountRefreshManagedByQuotaCapsule": "مؤشر الحصة يحدّثها مباشرةً. يُستأنف التحديث في الخلفية عند توقف المزامنة.",
+      "currentAccountRefreshQuotaCapsuleActiveDisabledFallback": "التحديث المباشر نشط عبر مؤشر الحصة. فعّل \"التحديث التلقائي للحصة\" فقط إذا أردت استطلاعاً احتياطياً في الخلفية عند الانفصال.",
       "codebuddyCnAppPath": "مسار تطبيق CodeBuddy CN",
       "codebuddyCnAppPathDesc": "يُستخدم المسار الافتراضي إذا تُرك فارغًا",
       "codebuddyCnAppPathPlaceholder": "المسار الافتراضي",
@@ -1750,7 +1801,7 @@
       "claudeAutoRefresh": "تحديث حصة Claude تلقائيًا",
       "claudeAutoRefreshDesc": "يحدّث ذاكرة الحصة المؤقتة لحسابات Claude تلقائيًا في الخلفية.",
       "claudeShareCodeSessionsOnSwitch": "مزامنة جلسات Code عند تبديل الحساب",
-      "claudeShareCodeSessionsOnSwitchDesc": "مشاركة قائمة جلسات Code بين الحسابات المحلية عند تبديل ملف Claude Desktop الافتراضي على macOS.",
+      "claudeShareCodeSessionsOnSwitchDesc": "مشاركة قائمة جلسات Code بين الحسابات المحلية عند تبديل ملف Claude Desktop الافتراضي على macOS وWindows.",
       "claudeAppPath": "هدف تشغيل Claude Desktop",
       "claudeAppPathDesc": "يمكن للملف الافتراضي استخدام هدف Microsoft Store؛ أما الملفات متعددة المثيلات فتحتاج Claude.exe الحقيقي.",
       "tokenKeeper": "إبقاء التفويض",
@@ -2188,6 +2239,35 @@
       "skinName": "اسم السمة",
       "manageSkin": "إدارة السمة: {{name}}",
       "deleteSkinConfirm": "هل تريد حذف «{{name}}»؟ يؤدي حذف السمة الحالية إلى استعادة الخلفية الافتراضية."
+    },
+    "commandLine": {
+      "title": "أدوات سطر الأوامر",
+      "description": "استخدم cockpit-cli لعرض الحسابات والحصص والتبديل بين الحسابات.",
+      "notInstalled": "الأمر غير مثبّت",
+      "notBundled": "هذه النسخة لا تتضمن CLI",
+      "onPath": "متاح في PATH",
+      "offPath": "مثبّت وخارج PATH",
+      "pathUnknown": "حالة PATH غير معروفة",
+      "hostReady": "اتصال سطح المكتب جاهز",
+      "hostUnavailable": "اتصال سطح المكتب غير متاح",
+      "update": "تحديث الأمر",
+      "install": "تثبيت الأمر",
+      "addToPath": "إضافة إلى PATH",
+      "verify": "نفّذ الأمر في الطرفية للتحقق من الاتصال بتطبيق سطح المكتب.",
+      "error": "أدوات سطر الأوامر: {{error}}",
+      "shadowed": "تستخدم الطرفية نسخة أخرى من cockpit-cli أولًا: {{path}}",
+      "aiSetup": "ربط عميل الذكاء الاصطناعي",
+      "copySetupPrompt": "نسخ تعليمات الإعداد",
+      "mcpTitle": "MCP محلي",
+      "skillTitle": "المهارة",
+      "copyMcpPrompt": "نسخ طلب إعداد MCP",
+      "copySkillPrompt": "نسخ طلب تثبيت المهارة",
+      "mcpPrompt": "ادمج خادم cockpit-tools أدناه في إعدادات MCP لعميل الذكاء الاصطناعي الحالي بالتنسيق الذي يدعمه. احتفظ بالخوادم الأخرى، ثم استدعِ check_connection للتحقق من الاتصال.",
+      "skillPrompt": "شغّل الأمر أدناه واحفظ مخرجاته في cockpit-local/SKILL.md داخل مجلد مهارات عميل الذكاء الاصطناعي الحالي، ثم تحقق من أن العميل يتعرّف على المهارة.",
+      "copyCodexMcp": "نسخ إعداد Codex",
+      "copyJsonMcp": "نسخ MCP JSON",
+      "exportSkill": "تصدير المهارة",
+      "skillExported": "صُدّرت المهارة"
     }
   },
   "appPath": {
@@ -2227,6 +2307,66 @@
     }
   },
   "accounts": {
+    "agyQuota": {
+      "regionIneligible": "المنطقة غير مؤهلة",
+      "regionExplanation": "هذا الحساب غير مؤهل لأن Antigravity غير متاح في موقعك بعد.",
+      "cliRequired": "أداة CLI غير مثبتة",
+      "cliOutdated": "إصدار CLI قديم",
+      "authRequired": "يلزم تسجيل الدخول إلى CLI",
+      "subscriptionRequired": "يلزم اشتراك نشط",
+      "identityMismatch": "حساب CLI غير مطابق",
+      "cliIo": "تعذّر تشغيل CLI",
+      "cliTimeout": "انتهت مهلة CLI",
+      "invalidResponse": "استجابة CLI غير صالحة",
+      "cliFailed": "فشل استعلام agy",
+      "details": "التفاصيل",
+      "exitCode": "رمز الخروج {{code}}",
+      "originalError": "الخطأ الأصلي",
+      "legacyQuotaShown": "يُعرض الحد من واجهة API القديمة.",
+      "legacyFailed": "خطأ واجهة API القديمة",
+      "legacyEmpty": "لم تُرجع واجهة API القديمة أي حد استخدام.",
+      "legacySource": "واجهة API القديمة",
+      "install": {
+        "bannerMissingTitle": "يوصى بتثبيت Antigravity CLI (agy) للاستعلام الرسمي عن الحصة",
+        "bannerOutdatedTitle": "إصدار agy v{{current}} قديم (يتطلب v{{minimum}}+)",
+        "bannerDesc": "يتيح agy الرسمي التحقق الدقيق من أهلية المنطقة وحالة الاشتراك ونوافذ الحصص المشتركة، وعند عدم تثبيته يتم استخدام الواجهة القديمة تلقائياً.",
+        "installAction": "تثبيت agy",
+        "upgradeAction": "تحديث agy",
+        "configureAction": "ضبط المسار",
+        "setupFromErrorAction": "تثبيت / ضبط agy",
+        "dismissAction": "إخفاء",
+        "installingShort": "جارٍ التثبيت...",
+        "modalTitle": "تثبيت وإعداد Antigravity CLI (agy)",
+        "statusLabel": "الحالة الحالية",
+        "statusReady": "جاهز (v{{version}})",
+        "statusOutdated": "إصدار قديم (v{{version}})",
+        "minimumVersionLabel": "الحد الأدنى للإصدار",
+        "currentPathLabel": "المسار النشط",
+        "defaultPathLabel": "مسار التثبيت الافتراضي",
+        "autoSectionTitle": "تثبيت مباشر من المصدر الرسمي",
+        "autoSectionDesc": "ينزّل agy المناسب لنظامك من قناة تحديث Google الرسمية ويتحقق من بصمة SHA-512 والإصدار ثم يثبته ذرياً دون إعادة تنزيل الإصدارات المتوافقة.",
+        "manualSectionTitle": "استخدام ملف محلي موجود",
+        "manualSectionDesc": "إذا كان agy مثبتاً في مجلد آخر، اختر مساره أو افحصه هنا (يتزامن مع الإعدادات العامة والسريعة).",
+        "recheckAction": "إعادة الفحص",
+        "refreshQuotaNow": "تحديث جميع الحصص الآن",
+        "phaseChecking": "جارٍ فحص بيان الإصدار الرسمي...",
+        "phaseDownloading": "جارٍ تنزيل الحزمة الرسمية...",
+        "phaseDownloadingVersion": "جارٍ تنزيل agy v{{version}}...",
+        "phaseVerifying": "جارٍ التحقق من تكامل SHA-512...",
+        "phaseInstalling": "جارٍ التحقق من التشغيل والتثبيت...",
+        "errors": {
+          "busy": "توجد عملية تثبيت أخرى لـ agy قيد التنفيذ حالياً. يرجى المحاولة بعد قليل.",
+          "timeout": "انتهت مهلة الاتصال أو التنزيل. تحقق من الشبكة أو إعدادات الوكيل.",
+          "network": "تعذر الاتصال بخادم التحديث الرسمي. تحقق من الشبكة/الوكيل أو ثبّت عبر الطرفية.",
+          "checksum": "فشل التحقق من بصمة SHA-512. تم إلغاء التثبيت وحذف الملفات المؤقتة.",
+          "permission": "لا توجد صلاحية كتابة في مجلد التثبيت. تحقق من الصلاحيات أو حدد مساراً مخصصاً.",
+          "unsupportedPlatform": "التثبيت المدمج غير متاح لهذا النظام/المعمارية. يرجى اتباع الدليل الرسمي.",
+          "invalidPackage": "بيان الإصدار أو الحزمة الرسمية غير صالحة. حاول لاحقاً.",
+          "verifyFailed": "تعذر تشغيل ملف agy المنزّل على هذا النظام. تم الاحتفاظ بالملفات الحالية.",
+          "generic": "فشل تثبيت agy: {{error}}"
+        }
+      }
+    },
     "recycleBinDescription": "تُحفظ الحسابات المحذوفة محليًا ويمكن استعادتها أو تصديرها. لا يؤدي الاسترداد إلى تبديل الحساب النشط أو تشغيل التطبيق تلقائيًا.",
     "autoSwitch": {
       "notificationTitle": "تم تبديل حساب Antigravity تلقائيًا",
@@ -2423,6 +2563,7 @@
       "success": "تم تفويض OAuth",
       "failed": "فشل تفويض OAuth: {{error}}",
       "hint": "نوصي بإكمال تفويض Google OAuth في المتصفح.",
+      "pendingEmailPlaceholder": "أدخل بريد حساب Google",
       "start": "بدء تفويض OAuth",
       "continue": "تم التفويض، متابعة",
       "linkLabel": "رابط التفويض",
@@ -2569,6 +2710,10 @@
       "claudeAndGptModels": "نماذج Claude وGPT",
       "weeklyLimit": "الحد الأسبوعي",
       "fiveHourLimit": "حد 5 ساعات"
+    },
+    "desktopInstanceUsage": {
+      "mainConflict": "تستخدم نسخة Antigravity الرئيسية هذا الحساب. اختر حسابًا آخر للنسخة الثانوية.",
+      "namedConflict": "تستخدم نسخة Antigravity ثانوية قيد التشغيل هذا الحساب. اختر حسابًا آخر للنسخة الرئيسية."
     }
   },
   "overview": {
@@ -2672,6 +2817,7 @@
     "refreshFailed": "فشل التحديث"
   },
   "wakeup": {
+    "networkNotice": "يرسل تشغيل مهمة تنشيط أو اختبار طلبات إلى نماذج Google. قد يؤدي ذلك إلى طلب تحقق إضافي أو فرض قيود مؤقتة على الحساب.",
     "failureAlert": {
       "title": "فشلت مهمة التنشيط"
     },
@@ -2724,6 +2870,7 @@
     "historyPromptLabel": "المحفز: {{prompt}}",
     "errorUi": {
       "acpCliUnavailable": "ثبّت Antigravity CLI أو حدّثه لاستخدام ACP.",
+      "acpProbeTimeout": "انتهت مهلة فحص دعم ACP في Antigravity CLI. حاول مجددًا بعد قليل.",
       "acpAuthRequired": "أعد تفويض حساب Antigravity هذا لاستخدام ACP.",
       "acpTimeout": "انتهت مهلة تنشيط ACP.",
       "acpInteractive": "طلب ACP أداة أو إدخالاً من المستخدم أثناء التنشيط.",
@@ -3416,8 +3563,7 @@
         "normal": "الوضع العادي",
         "incognito": "الوضع الخاص",
         "unavailable": "لم يُعثر على متصفح يدعم التصفح الخاص.",
-        "sessionInvalid": "انتهت صلاحية رابط تسجيل الدخول. حدّثه وحاول مجددًا.",
-        "launchFailed": "تعذّر فتح المتصفح. حاول مجددًا."
+        "sessionInvalid": "انتهت صلاحية رابط تسجيل الدخول. حدّثه وحاول مجددًا."
       }
     },
     "token": {
@@ -6702,7 +6848,7 @@
         "route_direct": "اتصال مباشر إجباري",
         "route_env": "ملف .env الخاص بالعميل",
         "route_environment": "البيئة الموروثة",
-        "route_system": "وكيل Windows",
+        "route_system": "وكيل النظام",
         "route_network": "مسار الشبكة الافتراضي",
         "route_unknown": "لم يُحدد بعد",
         "progressCountries": "المتوقعة: {{expected}} · المرصودة: {{actual}}",
@@ -6714,7 +6860,7 @@
         "source_saved": "إعدادات محفوظة لهذا الحساب",
         "source_env": "ملف .env للعميل",
         "source_environment": "متغيرات البيئة الموروثة",
-        "source_system": "وكيل نظام Windows",
+        "source_system": "وكيل النظام",
         "source_none": "لم يُكتشف وكيل صريح",
         "source_unknown": "تعذر التعرف",
         "hint": "تُقبل فقط HTTP_PROXY وHTTPS_PROXY وALL_PROXY وNO_PROXY. تُطبق عند التشغيل التالي من Cockpit بإعدادات العميل، مع الحفاظ على بقية إدخالات .env.",
@@ -7051,6 +7197,7 @@
       "noCredit": "لا توجد مرات متاحة",
       "pending": "بانتظار التأكيد",
       "unconfirmed": "النتيجة غير مؤكدة",
+      "rejected": "تم رفض الطلب؛ لم تُستخدم أي بطاقة",
       "manual": "استخدام يدوي",
       "expiry": "تلقائي · قرب الانتهاء",
       "weekly": "تلقائي · الحصة الأسبوعية",
@@ -7274,7 +7421,12 @@
       "scopeAnyGroup": "أي مجموعة نماذج",
       "scopeSelectedGroups": "مجموعات نماذج محددة",
       "selectedGroups": "المجموعات المحددة",
-      "selectedGroupsEmpty": "لا توجد مجموعات نماذج متاحة"
+      "selectedGroupsEmpty": "لا توجد مجموعات نماذج متاحة",
+      "claudeFamily": "مراقبة حصة نماذج Claude",
+      "antigravityFamily": "مراقبة حصة نماذج Antigravity ‏(Gemini / Carbon)",
+      "familyThreshold": "حد منفصل (%)",
+      "familyThresholdInherit": "استخدام الحدود الحالية",
+      "familyThresholdHint": "اترك الحقل فارغًا لاستخدام الحدود المشتركة وحدود 5 ساعات / الأسبوع أعلاه. ينطبق الحد المنفصل على جميع فترات الحصة في هذه الفئة. تُستبعد الفئات المعطلة من شروط التبديل وفحص المرشحين وترتيبهم؛ ويستمر فحص الأرصدة بشكل مستقل."
     },
     "quotaAlert": {
       "title": "تنبيه الحصة",
@@ -8326,7 +8478,26 @@
     },
     "syncFailed": "فشل المزامنة: {{error}}",
     "syncSuccess": "تمت مزامنة {{count}} حساب/حسابات مع WorkBuddy",
-    "syncToWorkbuddy": "مزامنة مع WorkBuddy"
+    "syncToWorkbuddy": "مزامنة مع WorkBuddy",
+    "injectToEditors": "حقن حالة تسجيل الدخول",
+    "injectConfirm": "سيؤدي هذا إلى كتابة حالة تسجيل الدخول للحساب الحالي في الهدف. هل تريد المتابعة؟",
+    "injectConfirmCli": "أغلق جلسات CodeBuddy CLI النشطة قبل المتابعة. سيُحفظ تسجيل دخول الحساب المحدد على مستوى الجهاز، وسيستخدمه cbc عند تشغيله مرة أخرى. هل تريد المتابعة؟",
+    "injectHint": "يكتب حالة تسجيل الدخول للحساب الحالي في الهدف (إضافة VS Code / IDE JetBrains / CLI) دون إغلاق البرنامج قيد التشغيل. يستمر المثيل الحالي في استخدام الحساب السابق؛ أعد تشغيله حتى يسري الحساب الجديد (VS Code: خلال 24 ساعة؛ cbc: أغلقه ثم شغّله مجددًا).",
+    "injectToVSCodeExt": "إدخال إلى إضافة VS Code",
+    "injectToJetBrains": "إدخال إلى JetBrains IDE",
+    "injectToCli": "حقن في CLI (cbc)",
+    "injectResult": {
+      "vscodeExt": "تم كتابة حالة تسجيل الدخول لـ {{account}} (إضافة CodeBuddy لـ VS Code). {{hint}}.",
+      "jetbrains": "تم كتابة حالة تسجيل الدخول لـ {{account}} (JetBrains IDE). {{hint}}.",
+      "cli": "تمت كتابة حالة تسجيل الدخول لـ {{account}} (CodeBuddy CLI). {{hint}}.",
+      "unknown": "تم كتابة حالة تسجيل الدخول لـ {{account}}. {{hint}}."
+    },
+    "injectReloadHint": {
+      "restartVscode24h": "أعد تشغيل VS Code ليصبح فعالا، خلال 24 ساعة",
+      "restartIde": "أعد تشغيل IDE ليصبح فعالا",
+      "restartCli": "سيعمل cbc الذي تم تشغيله حديثًا فورًا؛ أما cbc قيد التشغيل فيجب إعادة تشغيله، وإلا فسيؤدي تحديث الرمز إلى الكتابة فوق هذا الحقن",
+      "unknown": "أعد تشغيل المحرر ليصبح فعالا"
+    }
   },
   "workbuddyAi": {
     "search": "البحث في حسابات WorkBuddy AI",
@@ -8352,6 +8523,10 @@
   "workbuddy": {
     "errors": {
       "nodeAppPath": "يشير هذا المسار إلى بيئة تشغيل Node ‏({{path}}). اختر WorkBuddy.exe.",
+      "keyBindingUnavailable": "إصدار WorkBuddy المثبّت لا يدعم قراءة مفتاح التشفير في الخلفية. حدّث WorkBuddy إلى الإصدار 5.12.0 أو أحدث، ثم أعد المحاولة.",
+      "keyPreparing": "جارٍ تجهيز مفتاح تشفير WorkBuddy. أعد المحاولة بعد قليل.",
+      "keyReadTimedOut": "انتهت مهلة قراءة مفتاح تشفير WorkBuddy. أعد المحاولة.",
+      "keyWorkerFailed": "تعذّر بدء قراءة مفتاح تشفير WorkBuddy. أعد المحاولة.",
       "keyProcessFailed": "تعذّرت قراءة مفتاح WorkBuddy الرسمي. بقيت بيانات تسجيل الدخول كما هي. تحقّق من مسار التطبيق ({{path}}) في الإعدادات، ثم تحقّق من وجود تحديثات."
     },
     "desktopEdition": "WorkBuddy (إصدار الصين)",
@@ -9957,6 +10132,30 @@
     "saved": "تم الحفظ. تُطبّق الإعدادات على الطلبات الجديدة."
   },
   "antigravityTokenUsage": {
+    "activity": {
+      "previous": "الصفحة السابقة",
+      "next": "الصفحة التالية",
+      "title": "الاستخدام حسب الدقيقة",
+      "count": "{{formatted}} سجل",
+      "description": "تجمع الصفوف الطلبات حسب الدقيقة والمحادثة والنموذج والمزوّد. افتح محادثة لعرض الطلبات الفردية.",
+      "time": "الوقت",
+      "source": "المثيل أو المصدر",
+      "allSources": "كل المصادر",
+      "main": "سطح المكتب الرئيسي",
+      "secondary": "سطح المكتب الثانوي {{number}}",
+      "modelProvider": "النموذج أو المزوّد",
+      "newInput": "إدخال غير مخبأ",
+      "cacheRead": "قراءة المخبأ",
+      "cacheWrite": "كتابة المخبأ",
+      "cacheHit": "نسبة إصابة الذاكرة المؤقتة",
+      "cacheFormula": "قراءة ذاكرة التخزين المؤقت ÷ (الإدخال غير المخزّن + الكتابة إلى الذاكرة + القراءة منها)، وفق الرموز المبلّغ عنها.",
+      "estimated": "الرموز التقديرية",
+      "loading": "جارٍ تحميل الاستخدام…",
+      "empty": "لا يوجد استخدام يطابق عوامل التصفية.",
+      "page": "الصفحة {{page}} من {{total}}",
+      "hourly": "الاستخدام حسب الساعة",
+      "unknownTime": "لم يُسجّل الوقت"
+    },
     "context": {
       "requestContext": "سياق الطلب",
       "coverage": "مسجّل {{reported}} · تقديري {{estimated}} · غير متاح {{missing}}",
@@ -10016,7 +10215,10 @@
       "label": "مجلد البيانات:",
       "customBadge": "مخصص",
       "choose": "تغيير المجلد",
-      "reset": "استعادة الافتراضي"
+      "reset": "استعادة الافتراضي",
+      "instanceDirs": "عدد مجلدات بيانات النسخ الثانوية المضمّنة: {{count}}",
+      "instanceDirs_one": "عدد مجلدات بيانات النسخ الثانوية المضمّنة: {{count}}",
+      "instanceDirs_other": "عدد مجلدات بيانات النسخ الثانوية المضمّنة: {{count}}"
     },
     "actions": {
       "refresh": "تحديث",
@@ -10415,11 +10617,60 @@
     }
   },
   "antigravity": {
+    "ssh": {
+      "description": "زامن الحساب مع مضيفي SSH المتصلين والمحددين عند تبديل حساب Antigravity.",
+      "configured": "المضيفون المضبوطون: {{count}}",
+      "modalHint": "اختر مضيفي SSH الذين تريد مزامنتهم عند تبديل حساب Antigravity.",
+      "hosts": "مضيفو SSH",
+      "selected": "المحدد: {{count}}",
+      "noHosts": "لم يُعثر على مضيفي SSH متصلين بـ Antigravity.",
+      "offlineHint": "تظل إعدادات المضيفين غير المتصلين محفوظة، ويمكن مزامنتهم عند تبديل الحساب التالي بعد إعادة الاتصال.",
+      "confirmAgain": "إعادة التأكيد",
+      "limit": "يمكنك تحديد ما يصل إلى {{count}} مضيفًا.",
+      "loadFailed": "تعذر تحميل إعدادات مزامنة SSH.",
+      "discoveryFailed": "تعذر التحقق من اتصالات SSH. حدّث القائمة للمحاولة مجددًا.",
+      "saveFailed": "تعذر حفظ إعدادات مزامنة SSH.",
+      "stale": "تغيّرت الإعدادات. أعد فتح هذه النافذة لاستخدام أحدث إعداد.",
+      "targetChanged": "تعذر التحقق من مضيف محدد. حدّث القائمة وأكّد هويته.",
+      "synced": "مضيفو SSH الذين تمت مزامنتهم: {{count}}",
+      "restartHint": "ستُعاد تشغيل خدمة Antigravity على كل مضيف محدد. قد تتوقف الوكلاء والطرفيات قيد التشغيل.",
+      "failed": "تعذّر تأكيد تبديل الحساب عبر SSH. تحقّق من نافذة SSH قبل إعادة المحاولة.",
+      "status": {
+        "offline": "غير متصل",
+        "changed": "تغيّرت هوية المضيف",
+        "unverified": "تعذر التحقق من هوية المضيف"
+      },
+      "outcome": {
+        "reconnect": "تم تحديث بيانات اعتماد {{host}}. أعد الاتصال من نافذة SSH الخاصة به.",
+        "unverified": "تم تحديث بيانات اعتماد {{host}}. تحقّق من الحساب في نافذة SSH الخاصة به.",
+        "manualSignIn": "سجّل الدخول إلى حساب Google المحدد في نافذة SSH للمضيف {{host}}.",
+        "incompatible": "تعذّر التأكد من أن خدمة Antigravity على {{host}} تدعم تبديل الحساب تلقائيًا.",
+        "busy": "خدمة Antigravity على {{host}} مشغولة. أعد المحاولة بعد قليل.",
+        "unavailable": "تعذّر تأكيد الاتصال النشط مع {{host}}. تحقّق من نافذة SSH ثم أعد المحاولة.",
+        "failed": "تعذّر تأكيد تبديل الحساب على {{host}}. تحقّق من نافذة SSH قبل إعادة المحاولة.",
+        "offline": "تم تخطي {{host}} لأنه غير متصل.",
+        "identityChanged": "تغيّرت هوية {{host}} أو تعذر التحقق منها. أعِد تأكيدها في إعدادات مزامنة SSH.",
+        "interrupted": "انقطعت المزامنة مع {{host}}. تحقّق من نافذة SSH.",
+        "cancelled": "أُلغيت المزامنة مع {{host}}."
+      }
+    },
     "proxy": {
       "followHint": "استخدم الوكيل العام من الإعدادات؛ عند تعطيله تُستخدم الشبكة الافتراضية.",
       "independentHint": "ينطبق على هذا الحساب فقط ويتجاوز الوكيل العام.",
       "quotaHint": "يستخدم تحديث الحصة هذا الوكيل بدءًا من التحديث التالي بعد الحفظ.",
-      "invalidUrl": "رابط الوكيل غير مدعوم؛ البروتوكولات المدعومة هي http وhttps وsocks5 وsocks5h فقط.",
+      "sourceLabel": "نوع الخروج",
+      "sourceResource": "عقدة المورد",
+      "sourceDirect": "عنوان مباشر",
+      "directHint": "يدعم HTTP وHTTPS وSOCKS5 وSOCKS5H مع اسم مستخدم وكلمة مرور اختياريين. تُشفَّر بيانات الاعتماد ولا تظهر في قائمة الحسابات.",
+      "directAuthSaved": "بيانات الاعتماد محفوظة. اترك اسم المستخدم وكلمة المرور فارغين للإبقاء عليها.",
+      "directAuthRequired": "يجب إدخال اسم المستخدم عند إدخال كلمة مرور.",
+      "entryUnavailable": "تعذر تشغيل مدخل الوكيل المحلي، وتم الاحتفاظ بالإعداد السابق. حاول لاحقًا أو أعد تشغيل Cockpit.",
+      "showPassword": "إظهار كلمة المرور",
+      "hidePassword": "إخفاء كلمة المرور",
+      "authBadge": "مع مصادقة",
+      "legacyNotice": "لا يزال هذا الحساب يستخدم عنوان وكيل قديمًا يعمل فقط مع أدوات CLI التي تقرأ متغيرات البيئة.",
+      "legacyMigrate": "استخدم عنوانًا مباشرًا",
+      "invalidUrl": "عنوان الوكيل غير صالح. يُدعم فقط http وhttps وsocks5 وsocks5h، ويجب إدخال المضيف والمنفذ.",
       "restartHint": "أعد تشغيل Antigravity بعد الربط الأول أو إزالة الربط أو تبديل الحساب. لا تؤدي أخطاء الوكيل إلى اتصال مباشر.",
       "hostHint": "اترك Cockpit قيد التشغيل. بعد إعادة تشغيله، شغّل العميل مجدداً من خلال Cockpit لاستعادة مدخل الوكيل."
     }

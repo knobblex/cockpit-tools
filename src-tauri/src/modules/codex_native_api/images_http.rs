@@ -750,6 +750,7 @@ impl Execution {
                     super::super::grok_errors::applies(&self.selected.route),
                     &mut self.tracker,
                     self.selected.route.chatgpt_plan,
+                    None,
                 )
                 .await?;
                 exhausted = inspected.10.as_ref().and_then(super::super::quota_exhaustion::code);

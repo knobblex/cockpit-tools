@@ -8,6 +8,9 @@ include!("process_path_resolution.rs");
 include!("process_workbuddy_launch_path.rs");
 include!("process_codex_path_recovery.rs");
 include!("process_codex_windows_launch.rs");
+#[cfg(any(target_os = "windows", test))]
+#[path = "process_codex_windows_vcruntime.rs"]
+mod process_codex_windows_vcruntime;
 include!("process_codex_windows_default_launch.rs");
 include!("process_codex_launch_confirmation.rs");
 #[cfg(target_os = "windows")]
@@ -21,6 +24,13 @@ include!("process_detection_matching.rs");
 #[path = "process_codex_probe_cache.rs"]
 mod codex_probe_cache;
 include!("process_close_lifecycle.rs");
+#[path = "process_antigravity_restart.rs"]
+mod antigravity_restart;
+pub(crate) use antigravity_restart::{
+    antigravity_restart_args, capture_antigravity_restart_debug_args,
+    merge_antigravity_restart_debug_args,
+    AntigravityRestartClient,
+};
 include!("process_codex_runtime.rs");
 include!("process_codex_proxy_snapshot.rs");
 include!("process_editor_launch.rs");

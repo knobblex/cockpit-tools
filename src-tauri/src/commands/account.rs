@@ -428,6 +428,9 @@ pub async fn set_current_account(
     runtime_target: Option<String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let _permit = modules::account::try_begin_antigravity_switch(
+            &modules::account::ANTIGRAVITY_SWITCH_GATE,
+        )?;
         let runtime_target = normalize_antigravity_runtime_target(runtime_target.as_deref());
         match runtime_target {
             AntigravityRuntimeTarget::Legacy => {
@@ -479,7 +482,7 @@ pub async fn refresh_all_quotas(
         _ => modules::account::QuotaRefreshTrigger::ManualBatch,
     };
     let result = modules::account::refresh_all_quotas_logic(trigger).await;
-    if result.is_ok() {
+    if let Ok(stats) = &result {
         let mut switched = false;
         match run_auto_switch_for_runtime_target(&app, runtime_target.as_deref()).await {
             Ok(Some(account)) => {
@@ -491,6 +494,14 @@ pub async fn refresh_all_quotas(
                 modules::logger::log_warn(&format!("[AutoSwitch] 自动切号执行失败: {}", e));
             }
         }
+        #[cfg(target_os = "windows")]
+        if let Err(error) = super::antigravity_legacy_instance::run_named_auto_switches(
+            &stats.refreshed_account_ids,
+        ).await {
+            modules::logger::log_warn(&format!("[AutoSwitch] 副实例自动切号检查失败: {error}"));
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = stats;
         if !switched {
             if let Err(e) = modules::account::run_quota_alert_if_needed() {
                 modules::logger::log_warn(&format!("[QuotaAlert] 预警检查失败: {}", e));
@@ -501,12 +512,39 @@ pub async fn refresh_all_quotas(
     result
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AntigravityQuotaCapsuleSyncStatus {
+    pub enabled: bool,
+    pub active: bool,
+    pub account_id: Option<String>,
+}
+
+#[tauri::command]
+pub async fn get_antigravity_quota_capsule_sync_status(
+    runtime_target: Option<String>,
+) -> Result<AntigravityQuotaCapsuleSyncStatus, String> {
+    let enabled = modules::config::get_user_config().antigravity_desktop_quota_capsule_enabled;
+    let account_id = get_current_account(runtime_target)
+        .await?
+        .map(|account| account.id);
+    let active = enabled
+        && account_id
+            .as_deref()
+            .is_some_and(modules::antigravity_composer_status::is_quota_capsule_sync_active_for_account);
+    Ok(AntigravityQuotaCapsuleSyncStatus {
+        enabled,
+        active,
+        account_id,
+    })
+}
+
 #[tauri::command]
 pub async fn refresh_current_quota(
     app: tauri::AppHandle,
     runtime_target: Option<String>,
 ) -> Result<(), String> {
-    refresh_current_quota_for_target(app, runtime_target)
+    refresh_current_quota_for_target(app, runtime_target, false)
         .await?
         .then_some(())
         .ok_or_else(|| "未找到当前账号".to_string())
@@ -515,10 +553,22 @@ pub async fn refresh_current_quota(
 async fn refresh_current_quota_for_target(
     app: tauri::AppHandle,
     runtime_target: Option<String>,
+    skip_if_live_synced: bool,
 ) -> Result<bool, String> {
     let Some(account) = get_current_account(runtime_target.clone()).await? else {
         return Ok(false);
     };
+    if skip_if_live_synced
+        && modules::antigravity_composer_status::is_quota_capsule_sync_active_for_account(
+            &account.id,
+        )
+    {
+        modules::logger::log_info(&format!(
+            "[Antigravity AutoRefresh] 当前账号 {} 已通过 Quota Capsule 实时同步，跳过后台刷新",
+            account.email
+        ));
+        return Ok(false);
+    }
     let mut account = account;
     let quota = modules::fetch_quota_with_fresh_token(&mut account, true)
         .await
@@ -546,7 +596,6 @@ pub(crate) async fn evaluate_antigravity_after_quota_update(
             modules::logger::log_warn(&format!("[AutoSwitch] 当前账号刷新后自动切号失败: {}", e));
         }
     }
-
     if !switched {
         if let Err(e) = modules::account::run_quota_alert_if_needed() {
             modules::logger::log_warn(&format!("[QuotaAlert] 当前账号刷新后预警检查失败: {}", e));
@@ -571,10 +620,31 @@ async fn run_auto_switch_for_runtime_target(
     let current_id = get_current_account(runtime_target.map(str::to_owned))
         .await?
         .map(|account| account.id);
-    modules::account::run_auto_switch_if_needed(current_id, |account_id, reason| async move {
+    #[cfg(target_os = "windows")]
+    let excluded = tokio::task::spawn_blocking(move || {
+        if target == AntigravityRuntimeTarget::Legacy
+            || crate::commands::system::antigravity_ide_uses_shared_credentials()
+        {
+            super::antigravity_legacy_instance::running_named_account_ids()
+        } else {
+            Ok(std::collections::HashSet::new())
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    #[cfg(not(target_os = "windows"))]
+    let excluded = std::collections::HashSet::new();
+    modules::account::run_auto_switch_if_needed(current_id, &excluded, |account_id, reason| async move {
         match target {
             AntigravityRuntimeTarget::Legacy => {
-                switch_account_legacy_antigravity(app.clone(), account_id, true, false).await
+                switch_account(
+                    app.clone(),
+                    account_id,
+                    Some("antigravity".into()),
+                    Some(true),
+                    None,
+                )
+                .await
             }
             AntigravityRuntimeTarget::Ide => {
                 modules::account::execute_ide_auto_switch(account_id, reason).await
@@ -606,25 +676,15 @@ fn emit_antigravity_missing_path(
     );
 }
 
-async fn switch_account_legacy_antigravity(
-    app: AppHandle,
-    account_id: String,
-    launch: bool,
-    inline_path_recovery: bool,
-) -> Result<models::Account, String> {
-    let result = switch_account_desktop(account_id.clone(), launch).await;
-    if let Err(error) = &result {
-        if !inline_path_recovery {
-            let retry = if error.starts_with("APP_PATH_MISSING_AFTER_SWITCH:") {
-                serde_json::json!({ "kind": "launchOnly", "runtimeTarget": "antigravity" })
-            } else {
-                serde_json::json!({ "kind": "switchAccount", "accountId": account_id,
-                    "runtimeTarget": "antigravity", "launch": launch })
-            };
-            emit_antigravity_missing_path(&app, error, retry);
-        }
+fn after_switch_launch_error(runtime_target: AntigravityRuntimeTarget, error: String) -> String {
+    if error.starts_with("APP_PATH_NOT_FOUND:") {
+        return error.replacen("APP_PATH_NOT_FOUND:", "APP_PATH_MISSING_AFTER_SWITCH:", 1);
     }
-    result
+    let client = match runtime_target {
+        AntigravityRuntimeTarget::Legacy => "Antigravity",
+        AntigravityRuntimeTarget::Ide => "Antigravity IDE",
+    };
+    format!("账号已切换，但启动 {client} 失败: {error}")
 }
 
 #[tauri::command]
@@ -633,21 +693,21 @@ pub async fn antigravity_launch_current(runtime_target: Option<String>) -> Resul
         .await
         .map_err(|error| error.to_string())??;
     let egress = match account {
-        Some(account) => modules::antigravity_proxy::desktop_proxy(&account.id).await?,
-        None => None,
+        Some(account) => modules::antigravity_proxy::launch_proxy(&account.id).await?,
+        None => modules::antigravity_proxy::LaunchProxy::Follow,
     };
     tokio::task::spawn_blocking(move || {
         if normalize_antigravity_runtime_target(runtime_target.as_deref()) == AntigravityRuntimeTarget::Legacy {
             let settings = modules::antigravity_legacy_instance::load_default_settings()?;
             let args = modules::process::parse_extra_args(&settings.extra_args);
             let pid =
-                modules::process::start_antigravity_legacy_with_args_proxy("", &args, egress.as_ref())?;
+                modules::process::start_antigravity_legacy_with_args_proxy("", &args, &egress)?;
             modules::antigravity_legacy_instance::update_default_pid(Some(pid))?;
         } else {
             let settings = modules::instance::load_default_settings()?;
             let args = modules::process::parse_extra_args(&settings.extra_args);
             let pid =
-                modules::process::start_antigravity_with_args_proxy("", &args, egress.as_ref())?;
+                modules::process::start_antigravity_with_args_proxy("", &args, &egress)?;
             modules::instance::update_default_pid(Some(pid))?;
         }
         Ok(())
@@ -678,25 +738,80 @@ pub async fn switch_account(
     launch: Option<bool>,
     inline_path_recovery: Option<bool>,
 ) -> Result<models::Account, String> {
-    let inline_path_recovery = inline_path_recovery.unwrap_or(false);
     let runtime_target = normalize_antigravity_runtime_target(runtime_target.as_deref());
+    let result = switch_account_inner(
+        app,
+        account_id,
+        runtime_target,
+        launch,
+        inline_path_recovery.unwrap_or(false),
+        false,
+    )
+    .await?;
+    match result.launch_error {
+        Some(error) => Err(error),
+        None => Ok(result.account),
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AntigravitySwitchReport {
+    account: models::Account,
+    ssh_results: Vec<modules::antigravity_ssh::SwitchResult>,
+    ssh_error: bool,
+    launch_error: Option<String>,
+}
+
+#[tauri::command]
+pub async fn switch_antigravity_account_from_dialog(
+    app: AppHandle,
+    account_id: String,
+    runtime_target: String,
+    launch: bool,
+) -> Result<AntigravitySwitchReport, String> {
+    let runtime_target = match runtime_target.as_str() {
+        "antigravity" => AntigravityRuntimeTarget::Legacy,
+        "antigravity_ide" => AntigravityRuntimeTarget::Ide,
+        _ => return Err("ANTIGRAVITY_SSH_UNSUPPORTED_CLIENT".into()),
+    };
+    switch_account_inner(app, account_id, runtime_target, Some(launch), true, true).await
+}
+
+async fn switch_account_inner(
+    app: AppHandle,
+    account_id: String,
+    runtime_target: AntigravityRuntimeTarget,
+    launch: Option<bool>,
+    inline_path_recovery: bool,
+    sync_ssh: bool,
+) -> Result<AntigravitySwitchReport, String> {
+    #[cfg(target_os = "windows")]
+    let pending_sync = if sync_ssh {
+        modules::antigravity_ssh::prepare_for_switch(&app).await
+    } else {
+        Ok(None)
+    };
+    #[cfg(not(target_os = "windows"))]
+    let _ = sync_ssh;
+
     let user_config = modules::config::get_user_config();
-    match resolve_antigravity_switch_flow(
+    let flow = resolve_antigravity_switch_flow(
         runtime_target,
         user_config.antigravity_launch_on_switch,
         user_config.antigravity_dual_switch_no_restart_enabled,
         launch,
-    ) {
+    );
+    let retry_switch = || {
+        serde_json::json!({
+            "kind": "switchAccount", "accountId": account_id,
+            "runtimeTarget": runtime_target.platform_id(),
+            "launch": if runtime_target == AntigravityRuntimeTarget::Legacy { Some(launch.unwrap_or(true)) } else { launch },
+        })
+    };
+    let local = match flow {
         AntigravitySwitchFlow::Legacy => {
-            return switch_account_legacy_antigravity(app, account_id, launch.unwrap_or(true), inline_path_recovery).await;
-        }
-        AntigravitySwitchFlow::LocalNoLaunch => {
-            let result = modules::account::switch_account_local_no_restart(&account_id).await;
-            if let Ok(account) = &result {
-                modules::websocket::broadcast_account_switched(&account.id, &account.email);
-                modules::websocket::broadcast_data_changed("switch_account_local_no_launch");
-            }
-            return result;
+            perform_desktop_switch(account_id.clone(), launch.unwrap_or(true)).await
         }
         AntigravitySwitchFlow::DualNoRestart => {
             let result = modules::account::switch_account_dual_no_restart(
@@ -709,56 +824,80 @@ pub async fn switch_account(
             .await;
             if let Err(error) = &result {
                 if !inline_path_recovery {
-                    emit_antigravity_missing_path(&app, &error, serde_json::json!({
-                        "kind": "switchAccount", "accountId": account_id,
-                        "runtimeTarget": "antigravity_ide", "launch": launch
-                    }));
+                    emit_antigravity_missing_path(&app, error, retry_switch());
                 }
             }
-            return result;
+            return result.map(|account| AntigravitySwitchReport {
+                account,
+                launch_error: None,
+                ssh_results: Vec::new(),
+                ssh_error: false,
+            });
         }
-        AntigravitySwitchFlow::Restart => {}
-    }
-
-    let (account, launch_error) =
-        match modules::account::switch_account_ide(&account_id, true).await {
-            Ok(result) => result,
-            Err(error) => {
-                if !inline_path_recovery {
-                    emit_antigravity_missing_path(&app, &error, serde_json::json!({
-                        "kind": "switchAccount", "accountId": account_id,
-                        "runtimeTarget": "antigravity_ide", "launch": launch
-                    }));
+        AntigravitySwitchFlow::LocalNoLaunch | AntigravitySwitchFlow::Restart => {
+            let restart = flow == AntigravitySwitchFlow::Restart;
+            let result = modules::account::perform_ide_switch(&account_id, restart, false).await;
+            result.map(|result| {
+                if restart && result.launch_error.is_none() {
+                    modules::logger::log_info(&format!("账号切换完成: {}", result.account.email));
                 }
-                return Err(error);
+                modules::websocket::broadcast_account_switched(
+                    &result.account.id,
+                    &result.account.email,
+                );
+                if !restart {
+                    modules::websocket::broadcast_data_changed("switch_account_local_no_launch");
+                }
+                (result.account, result.launch_error, result.permit)
+            })
+        }
+    };
+    let (account, launch_error, permit) = match local {
+        Ok(result) => result,
+        Err(error) => {
+            if !inline_path_recovery && flow != AntigravitySwitchFlow::LocalNoLaunch {
+                emit_antigravity_missing_path(&app, &error, retry_switch());
             }
-        };
+            return Err(error);
+        }
+    };
 
-    if let Some(err) = launch_error {
+    let launch_error = launch_error.map(|error| {
         if !inline_path_recovery {
-            let runtime_target = if err == "APP_PATH_NOT_FOUND:antigravity_legacy" {
+            let target = if error == "APP_PATH_NOT_FOUND:antigravity_legacy" {
                 "antigravity"
             } else {
-                "antigravity_ide"
+                runtime_target.platform_id()
             };
-            emit_antigravity_missing_path(&app, &err, serde_json::json!({
-                "kind": "launchOnly", "runtimeTarget": runtime_target
-            }));
+            emit_antigravity_missing_path(
+                &app,
+                &error,
+                serde_json::json!({
+                    "kind": "launchOnly", "runtimeTarget": target
+                }),
+            );
         }
-        // 账号状态已经切换成功，仍广播账号切换事件，确保前端状态与本地落盘一致
-        modules::websocket::broadcast_account_switched(&account.id, &account.email);
-        if err.starts_with("APP_PATH_NOT_FOUND:") {
-            return Err(err.replacen("APP_PATH_NOT_FOUND:", "APP_PATH_MISSING_AFTER_SWITCH:", 1));
-        }
-        return Err(format!("账号已切换，但启动 Antigravity IDE 失败: {}", err));
-    }
+        after_switch_launch_error(runtime_target, error)
+    });
 
-    modules::logger::log_info(&format!("账号切换完成: {}", account.email));
+    #[cfg(target_os = "windows")]
+    let ssh = match pending_sync {
+        Ok(Some(sync)) => sync.run(&account, permit).await,
+        Ok(None) => Ok(Vec::new()),
+        Err(error) => Err(error),
+    };
+    #[cfg(not(target_os = "windows"))]
+    let ssh: Result<Vec<_>, String> = {
+        drop(permit);
+        Ok(Vec::new())
+    };
 
-    // 广播切换完成通知
-    modules::websocket::broadcast_account_switched(&account.id, &account.email);
-
-    Ok(account)
+    Ok(AntigravitySwitchReport {
+        account,
+        launch_error,
+        ssh_error: ssh.is_err(),
+        ssh_results: ssh.unwrap_or_default(),
+    })
 }
 
 #[tauri::command]
@@ -824,31 +963,6 @@ pub async fn update_account_note(
             aux_email,
         },
     )
-}
-
-/// 更新 Antigravity 账号的自定义出口代理（None/空 = 清除，跟随全局代理）。
-#[tauri::command]
-pub async fn update_antigravity_account_egress_proxy(
-    account_id: String,
-    egress_proxy_url: Option<String>,
-) -> Result<models::Account, String> {
-    let trimmed = egress_proxy_url.as_deref().map(str::trim).unwrap_or("");
-    let value = if trimmed.is_empty() {
-        None
-    } else {
-        let lowered = trimmed.to_lowercase();
-        let supported = ["http://", "https://", "socks5://", "socks5h://"]
-            .iter()
-            .any(|scheme| lowered.starts_with(scheme));
-        if !supported {
-            return Err("ANTIGRAVITY_EGRESS_PROXY_INVALID_URL".to_string());
-        }
-        Some(trimmed.to_string())
-    };
-    modules::account::update_account_fields(&account_id, |account| {
-        account.egress_proxy_url = value;
-        Ok(())
-    })
 }
 
 /// 从本地客户端同步当前账号状态

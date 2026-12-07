@@ -7,6 +7,7 @@
     "standaloneAcpAccountChanged": "Tài khoản đang hoạt động đã thay đổi. Hãy chọn lại tài khoản cần đồng bộ.",
     "standaloneAcpRelativeHome": "Hãy đặt GEMINI_HOME thành đường dẫn tuyệt đối.",
     "desktopLanguage": "Ngôn ngữ giao diện máy tính",
+    "desktopLanguageTooltip": "Chỉ đổi ngôn ngữ giao diện ứng dụng trên máy, không gửi yêu cầu đến Google.",
     "desktopLanguageEnglish": "Tiếng Anh",
     "desktopLayout": "Bố cục",
     "desktopLayoutEngineering": "Kỹ thuật phần mềm",
@@ -17,8 +18,15 @@
     "desktopPermissionAuto": "Tự động",
     "desktopPermissionTurbo": "Hoàn toàn tự động",
     "desktopQuotaCapsule": "Chỉ báo hạn mức",
+    "desktopQuotaCapsuleRecommended": "Đề xuất",
+    "desktopQuotaCapsuleTooltip": "Tự động làm mới hạn ngạch trong Cockpit bằng cách đọc trạng thái từ ứng dụng Antigravity đang chạy mà không phụ thuộc vào tự động làm mới của Cockpit. Cũng hoạt động khi đã tắt \"Tự động làm mới hạn ngạch\".",
+    "desktopQuotaCapsuleEnabledTooltip": "Chỉ hoạt động khi Antigravity được khởi chạy bằng Cockpit Tools.",
     "restoreDesktopDefaults": "Khôi phục mặc định của ứng dụng",
     "desktopSettingsHint": "Bố cục và quyền cục bộ được áp dụng khi khởi chạy Antigravity từ Cockpit Tools.",
+    "showCommonSettings": "Hiện cài đặt thường dùng",
+    "showCommonSettingsHint": "Hiện ngôn ngữ, bố cục, quyền và chỉ báo hạn mức trong tổng quan tài khoản.",
+    "hideCommonSettings": "Đóng cài đặt thường dùng",
+    "hideCommonSettingsConfirm": "Các cài đặt thường dùng sẽ được ẩn khỏi tổng quan tài khoản. Để hiện lại, hãy bật “Hiện cài đặt thường dùng” trong phần cài đặt nhanh ở góc trên bên phải.",
     "desktopLanguageChinese": "Tiếng Trung giản thể",
     "initializeTitle": "Antigravity IDE chưa được khởi tạo",
     "initializeThenSwitch": "Mở IDE một lần để có thể chuyển tài khoản.",
@@ -229,6 +237,7 @@
     "inheritsPlatformHint": "Dùng proxy nền tảng khi được bật, nếu không sẽ theo cài đặt proxy mặc định."
   },
   "common": {
+    "diagnosticOriginal": "Thông báo lỗi gốc",
     "moreActions": "Thao tác khác",
     "activeFilters": "Bộ lọc · {{count}}",
     "commonSettings": "Cài đặt thường dùng",
@@ -237,6 +246,7 @@
       "hostUnavailable": "Khởi động ứng dụng Cockpit Tools với thư mục dữ liệu này rồi thử lại.",
       "responseTimeout": "Cockpit Tools không trả kết quả đúng hạn. Kiểm tra trạng thái hiện tại trước khi lặp lại thay đổi.",
       "versionMismatch": "CLI và ứng dụng máy tính dùng các phiên bản tự động hóa tài khoản khác nhau. Hãy cập nhật cả hai.",
+      "hostFeatureUnavailable": "Cập nhật ứng dụng Cockpit Tools trên máy tính để dùng tính năng này.",
       "unauthorized": "Không thể xác thực yêu cầu tự động hóa tài khoản cục bộ.",
       "invalidAccountId": "Nhập mã tài khoản từ nền tảng đã chọn hoặc danh sách thành viên dịch vụ API.",
       "accountNotFound": "Không tìm thấy tài khoản trên nền tảng đã chọn.",
@@ -319,6 +329,7 @@
       "localProxyUnavailable": "Không thể kết nối đến proxy cục bộ “{{proxy}}”. Hãy kiểm tra dịch vụ proxy có đang chạy không.",
       "directConnection": "Không thể kết nối đến {{target}}. Hãy kiểm tra mạng và thử lại.",
       "directTimeout": "Kết nối đến {{target}} đã hết thời gian chờ. Hãy kiểm tra mạng và thử lại.",
+      "upstreamPayloadTooLarge": "Máy chủ thượng nguồn đã từ chối yêu cầu vì kích thước ({{size}}) vượt quá giới hạn. Hãy rút gọn lịch sử hội thoại hoặc bắt đầu cuộc hội thoại mới rồi thử lại.",
       "recoveryExhaustedLargeRequest": "Các lỗi hoặc hết thời gian chờ lặp lại từ upstream đã dừng tự động thử lại cho yêu cầu lớn này ({{size}}). Lịch sử hội thoại hoặc dữ liệu hình ảnh quá lớn có thể đã vượt quá thời gian tải lên hoặc chờ phản hồi; hãy nén hội thoại hoặc tạo hội thoại mới rồi thử lại. Lỗi này không có nghĩa là hết hạn mức tài khoản.",
       "proxyLargeRequestTimeout": "Gửi yêu cầu lớn ({{size}}) tới {{target}} qua proxy “{{proxy}}” đã hết thời gian chờ trước khi nhận phản hồi. Lịch sử hoặc hình ảnh quá lớn có thể vượt quá giới hạn của proxy hoặc upstream; hãy nén hội thoại, tạo hội thoại mới hoặc kiểm tra proxy.",
       "directLargeRequestTimeout": "Gửi yêu cầu lớn ({{size}}) tới {{target}} đã hết thời gian chờ trước khi nhận phản hồi. Lịch sử hoặc hình ảnh quá lớn có thể vượt quá thời gian tải lên hoặc xử lý upstream; hãy nén hội thoại hoặc tạo hội thoại mới rồi thử lại."
@@ -409,7 +420,8 @@
       "averageSpeed": "Tốc độ trung bình",
       "serviceUnavailable": "Dịch vụ API chưa khả dụng. Vui lòng thử lại.",
       "tierAdjusted": "Đã chuyển sang chuẩn",
-      "averageCache": "Tỷ lệ bộ nhớ đệm TB"
+      "averageCache": "Tỷ lệ bộ nhớ đệm TB",
+      "ownerQuotaExhausted": "Tài khoản ban đầu đã hết hạn mức. Hãy đợi hạn mức được đặt lại hoặc bắt đầu cuộc trò chuyện mới bằng tài khoản còn hạn mức."
     },
     "apiKeyAccount": "Tài khoản API Key",
     "status": "Trạng thái",
@@ -684,7 +696,9 @@
         "timeoutRetry": "Làm mới liên kết ủy quyền",
         "waiting": "Đang chờ ủy quyền...",
         "manualCallbackLabel": "Nhập URL callback thủ công",
-        "manualCallbackPlaceholder": "Dán đầy đủ URL callback, ví dụ: http://localhost:1455/auth/callback?code=...&state=..."
+        "manualCallbackPlaceholder": "Dán đầy đủ URL callback, ví dụ: http://localhost:1455/auth/callback?code=...&state=...",
+        "devtoolsLogin": "Đăng nhập bằng công cụ dành cho nhà phát triển WeChat",
+        "devtoolsDesc": "Quét mã QR bằng WeChat và xác nhận đăng nhập để thêm tài khoản CodeBuddy CN."
       },
       "refreshAll": "Làm mới tất cả",
       "refreshSuccess": "Đã làm mới",
@@ -795,6 +809,24 @@
         "inProgress": "Đang kết nối…",
         "success": "Đã kết nối với Codex",
         "failed": "Không thể kết nối với Codex: {{error}}"
+      },
+      "authorizationBrowser": {
+        "custom": "Trình duyệt tùy chỉnh…",
+        "programPath": "Đường dẫn ứng dụng trình duyệt",
+        "chooseProgram": "Chọn ứng dụng trình duyệt",
+        "invalidProgram": "Hãy chọn ứng dụng hoặc tệp thực thi hiện có.",
+        "pickerFailed": "Không mở được hộp thoại chọn tệp.",
+        "choose": "Chọn trình duyệt",
+        "open": "Mở bằng {{name}}",
+        "systemDefault": "Trình duyệt mặc định",
+        "remember": "Ghi nhớ cho tài khoản này",
+        "empty": "Không tìm thấy trình duyệt được hỗ trợ.",
+        "loadFailed": "Không tải được danh sách trình duyệt đã cài.",
+        "missing": "Trình duyệt đã chọn không khả dụng. Hãy chọn trình duyệt khác.",
+        "saveFailed": "Không lưu được lựa chọn trình duyệt.",
+        "invalidLink": "Nhập liên kết HTTP hoặc HTTPS hợp lệ.",
+        "rememberPlatform": "Ghi nhớ cho nền tảng này",
+        "launchFailed": "Không thể mở trình duyệt. Hãy thử lại."
       }
     },
     "sessionSharing": {
@@ -1280,7 +1312,8 @@
       "syncThreadsNeedTwo": "Cần ít nhất hai phiên bản để đồng bộ luồng",
       "launchPrepared": "Lệnh khởi chạy đã sẵn sàng",
       "codexManagedStoreLaunchUnsafe": "Windows Store không thể truyền thư mục phiên bản một cách đáng tin cậy, vì vậy hệ thống đã chặn việc mở tài khoản mặc định. Hãy chuyển phiên bản này sang chế độ khởi chạy CLI rồi thử lại. Chi tiết: {{detail}}",
-      "speedUpdated": "Đã cập nhật tốc độ"
+      "speedUpdated": "Đã cập nhật tốc độ",
+      "accountAppliesOnLaunch": "Đã lưu tài khoản. Khởi động hoặc khởi động lại phiên bản này để áp dụng thay đổi."
     },
     "accountLease": {
       "title": "Đang khởi động phiên bản Codex",
@@ -1397,6 +1430,21 @@
     }
   },
   "settings": {
+    "storageOverview": {
+      "title": "Tổng quan lưu trữ",
+      "estimated": "Mức sử dụng ước tính",
+      "available": "Dung lượng đĩa còn trống {{size}}",
+      "updated": "Thời điểm quét {{date}}",
+      "partial": "Quét chưa hoàn tất. Chỉ hiển thị kích thước đã đo được.",
+      "host": "Dữ liệu Cockpit Tools",
+      "worktrees": "Cây làm việc",
+      "sessions": "Phiên",
+      "runtimes": "Môi trường thực thi",
+      "caches": "Bộ nhớ đệm",
+      "other": "Khác",
+      "deletedEstimate": "Kích thước đã xóa ước tính {{size}}",
+      "freeSpaceChange": "Thay đổi dung lượng đĩa còn trống {{size}}"
+    },
     "instanceCleanup": {
       "title": "Dọn dữ liệu phiên bản",
       "description": "Quét thủ công thư mục của các phiên bản được quản lý và xóa dữ liệu không được cấu hình phiên bản hoặc tiến trình đang chạy tham chiếu. Không tự động xóa dữ liệu.",
@@ -1449,6 +1497,7 @@
       "autoRefresh": "Tự động làm mới hạn mức Antigravity IDE",
       "codexAutoRefresh": "Tự động làm mới hạn mức Codex",
       "autoRefreshDesc": "Tần suất cập nhật tự động dưới nền",
+      "antigravityAutoRefreshDesc": "Kiểm tra hạn mức qua API của Google theo khoảng thời gian đã đặt. Để dừng truy vấn, hãy tắt tự động làm mới và tác vụ đánh thức khi đặt lại hạn mức. Khi chỉ báo hạn mức đồng bộ trực tiếp, tài khoản đang dùng sẽ được bỏ qua.",
       "codexAutoRefreshDesc": "Tần suất cập nhật tự động dưới nền",
       "autoRefreshDisabled": "Vô hiệu hóa",
       "autoRefreshCustom": "Tùy chỉnh...",
@@ -1659,6 +1708,8 @@
       "codexAutoSwitchAccountScope": "Phạm vi chuyển tự động tài khoản Codex",
       "codexAutoSwitchAccountScopeDesc": "Trạng thái chuyển tự động Codex hiện tại: {{status}}. Chỉ tài khoản trong phạm vi này mới được xét.",
       "currentAccountRefreshRequiresAutoRefresh": "Hãy bật \"Tự động làm mới hạn ngạch\" trước để cấu hình làm mới tài khoản hiện tại.",
+      "currentAccountRefreshManagedByQuotaCapsule": "Chỉ báo cập nhật hạn mức trực tiếp. Khi đồng bộ dừng, hệ thống tiếp tục làm mới trong nền.",
+      "currentAccountRefreshQuotaCapsuleActiveDisabledFallback": "Cập nhật trực tiếp đang hoạt động qua chỉ báo hạn mức. Chỉ bật \"Tự động làm mới hạn ngạch\" nếu bạn muốn kiểm tra dự phòng trong nền khi ngắt kết nối.",
       "codebuddyCnAppPath": "Đường dẫn ứng dụng CodeBuddy CN",
       "codebuddyCnAppPathDesc": "Để trống để sử dụng đường dẫn mặc định",
       "codebuddyCnAppPathPlaceholder": "Đường dẫn mặc định",
@@ -1703,7 +1754,7 @@
       "claudeAutoRefresh": "Tự động làm mới hạn mức Claude",
       "claudeAutoRefreshDesc": "Tự động làm mới bộ nhớ đệm hạn mức cho tài khoản Claude trong nền.",
       "claudeShareCodeSessionsOnSwitch": "Đồng bộ phiên Code khi chuyển tài khoản",
-      "claudeShareCodeSessionsOnSwitchDesc": "Chia sẻ danh sách phiên Code giữa các tài khoản cục bộ khi chuyển hồ sơ Claude Desktop mặc định trên macOS.",
+      "claudeShareCodeSessionsOnSwitchDesc": "Chia sẻ danh sách phiên Code giữa các tài khoản cục bộ khi chuyển hồ sơ Claude Desktop mặc định trên macOS và Windows.",
       "claudeAppPath": "Mục tiêu khởi chạy Claude Desktop",
       "claudeAppPathDesc": "Hồ sơ mặc định có thể dùng mục tiêu Microsoft Store; hồ sơ đa phiên bản cần Claude.exe thật.",
       "tokenKeeper": "Giữ auth",
@@ -2141,6 +2192,35 @@
       "skinName": "Tên giao diện",
       "manageSkin": "Quản lý giao diện: {{name}}",
       "deleteSkinConfirm": "Xóa “{{name}}”? Xóa giao diện đang dùng sẽ khôi phục nền mặc định."
+    },
+    "commandLine": {
+      "title": "Công cụ dòng lệnh",
+      "description": "Dùng cockpit-cli để xem tài khoản, hạn mức và chuyển đổi tài khoản.",
+      "notInstalled": "Chưa cài lệnh",
+      "notBundled": "Bản dựng này không kèm CLI",
+      "onPath": "Có trong PATH",
+      "offPath": "Đã cài, chưa có trong PATH",
+      "pathUnknown": "Không rõ trạng thái PATH",
+      "hostReady": "Kết nối ứng dụng đã sẵn sàng",
+      "hostUnavailable": "Không có kết nối ứng dụng",
+      "update": "Cập nhật lệnh",
+      "install": "Cài đặt lệnh",
+      "addToPath": "Thêm vào PATH",
+      "verify": "Chạy lệnh này trong thiết bị đầu cuối để kiểm tra kết nối với ứng dụng máy tính.",
+      "error": "Công cụ dòng lệnh: {{error}}",
+      "shadowed": "Một cockpit-cli khác được ưu tiên: {{path}}",
+      "aiSetup": "Kết nối ứng dụng AI",
+      "copySetupPrompt": "Sao chép hướng dẫn",
+      "mcpTitle": "MCP cục bộ",
+      "skillTitle": "Kỹ năng",
+      "copyMcpPrompt": "Sao chép yêu cầu cấu hình MCP",
+      "copySkillPrompt": "Sao chép yêu cầu cài kỹ năng",
+      "mcpPrompt": "Thêm máy chủ cockpit-tools bên dưới vào cấu hình MCP hiện có theo định dạng của ứng dụng AI đang dùng. Giữ lại các máy chủ khác rồi gọi check_connection để kiểm tra kết nối.",
+      "skillPrompt": "Chạy lệnh bên dưới, lưu đầu ra thành cockpit-local/SKILL.md trong thư mục kỹ năng của ứng dụng AI đang dùng và kiểm tra xem ứng dụng có nhận diện kỹ năng không.",
+      "copyCodexMcp": "Sao chép cấu hình Codex",
+      "copyJsonMcp": "Sao chép JSON MCP",
+      "exportSkill": "Xuất kỹ năng",
+      "skillExported": "Đã xuất kỹ năng"
     }
   },
   "appPath": {
@@ -2180,6 +2260,66 @@
     }
   },
   "accounts": {
+    "agyQuota": {
+      "regionIneligible": "Khu vực không đủ điều kiện",
+      "regionExplanation": "Tài khoản này không đủ điều kiện vì Antigravity chưa có tại vị trí của bạn.",
+      "cliRequired": "Chưa cài CLI",
+      "cliOutdated": "Phiên bản CLI quá cũ",
+      "authRequired": "Cần đăng nhập CLI",
+      "subscriptionRequired": "Cần gói đăng ký còn hiệu lực",
+      "identityMismatch": "Tài khoản CLI không khớp",
+      "cliIo": "Không chạy được CLI",
+      "cliTimeout": "Truy vấn CLI quá hạn",
+      "invalidResponse": "Phản hồi CLI không hợp lệ",
+      "cliFailed": "Truy vấn agy thất bại",
+      "details": "Chi tiết",
+      "exitCode": "Mã thoát {{code}}",
+      "originalError": "Lỗi gốc",
+      "legacyQuotaShown": "Đang hiển thị hạn mức từ API cũ.",
+      "legacyFailed": "Lỗi API cũ",
+      "legacyEmpty": "API cũ không trả về hạn mức.",
+      "legacySource": "API cũ",
+      "install": {
+        "bannerMissingTitle": "Nên cài Antigravity CLI (agy) để tra cứu hạn mức chính thức",
+        "bannerOutdatedTitle": "agy v{{current}} đã cũ (cần v{{minimum}}+)",
+        "bannerDesc": "CLI chính thức agy kiểm tra chính xác điều kiện khu vực, gói đăng ký và khung hạn mức dùng chung; khi chưa cài sẽ tự dùng API cũ.",
+        "installAction": "Cài nhanh agy",
+        "upgradeAction": "Cập nhật agy",
+        "configureAction": "Đặt đường dẫn",
+        "setupFromErrorAction": "Cài đặt / cấu hình agy",
+        "dismissAction": "Ẩn",
+        "installingShort": "Đang cài...",
+        "modalTitle": "Cài đặt & cấu hình Antigravity CLI (agy)",
+        "statusLabel": "Trạng thái hiện tại",
+        "statusReady": "Sẵn sàng (v{{version}})",
+        "statusOutdated": "Phiên bản cũ (v{{version}})",
+        "minimumVersionLabel": "Phiên bản tối thiểu",
+        "currentPathLabel": "Đường dẫn đang dùng",
+        "defaultPathLabel": "Vị trí cài mặc định",
+        "autoSectionTitle": "Cài tự động từ nguồn chính thức",
+        "autoSectionDesc": "Tải agy từ kênh cập nhật chính thức của Google, kiểm tra mã băm SHA-512 cùng phiên bản và ghi nguyên tử mà không tải lại bản đã tương thích.",
+        "manualSectionTitle": "Chọn tệp có sẵn trên máy",
+        "manualSectionDesc": "Nếu đã cài agy ở thư mục khác, hãy chọn hoặc quét đường dẫn tại đây (đồng bộ với Cài đặt chung và Cài đặt nhanh).",
+        "recheckAction": "Kiểm tra lại",
+        "refreshQuotaNow": "Làm mới toàn bộ hạn mức ngay",
+        "phaseChecking": "Đang kiểm tra danh sách phiên bản...",
+        "phaseDownloading": "Đang tải gói chính thức...",
+        "phaseDownloadingVersion": "Đang tải agy v{{version}}...",
+        "phaseVerifying": "Đang xác minh mã băm SHA-512...",
+        "phaseInstalling": "Đang kiểm tra thực thi và cài đặt...",
+        "errors": {
+          "busy": "Đang có một tác vụ cài đặt agy khác chạy. Vui lòng thử lại sau ít phút.",
+          "timeout": "Hết thời gian kết nối hoặc tải xuống. Hãy kiểm tra mạng hoặc proxy.",
+          "network": "Không thể kết nối máy chủ cập nhật chính thức. Kiểm tra proxy hoặc cài qua terminal.",
+          "checksum": "Xác minh SHA-512 thất bại. Đã hủy cài đặt và xóa tệp tạm.",
+          "permission": "Không có quyền ghi vào thư mục cài đặt. Kiểm tra quyền hoặc chỉ định đường dẫn khác.",
+          "unsupportedPlatform": "Hệ điều hành/kiến trúc này chưa hỗ trợ cài trực tiếp. Vui lòng xem hướng dẫn chính thức.",
+          "invalidPackage": "Dữ liệu phiên bản hoặc gói tải về không hợp lệ. Vui lòng thử lại sau.",
+          "verifyFailed": "Tệp agy tải về không thể khởi chạy trên máy này. Đã giữ nguyên tệp cũ.",
+          "generic": "Cài đặt agy thất bại: {{error}}"
+        }
+      }
+    },
     "recycleBinDescription": "Các tài khoản đã xóa được lưu cục bộ và có thể khôi phục hoặc xuất. Khi khôi phục, ứng dụng không tự chuyển tài khoản đang dùng hoặc khởi chạy trình khách.",
     "autoSwitch": {
       "notificationTitle": "Đã tự động đổi tài khoản Antigravity",
@@ -2376,6 +2516,7 @@
       "success": "Xác thực OAuth thành công",
       "failed": "Xác thực OAuth thất bại: {{error}}",
       "hint": "Chúng tôi khuyên bạn nên hoàn tất kết nối Google OAuth trong trình duyệt của mình.",
+      "pendingEmailPlaceholder": "Nhập email tài khoản Google",
       "start": "Bắt đầu xác thực OAuth",
       "continue": "Tôi đã xác thực, tiếp tục",
       "linkLabel": "Liên kết xác thực",
@@ -2522,6 +2663,10 @@
       "claudeAndGptModels": "Mô hình Claude và GPT",
       "weeklyLimit": "Giới hạn tuần",
       "fiveHourLimit": "Giới hạn 5 giờ"
+    },
+    "desktopInstanceUsage": {
+      "mainConflict": "Phiên bản Antigravity chính đang dùng tài khoản này. Hãy chọn tài khoản khác cho phiên bản phụ.",
+      "namedConflict": "Một phiên bản Antigravity phụ đang chạy dùng tài khoản này. Hãy chọn tài khoản khác cho phiên bản chính."
     }
   },
   "overview": {
@@ -2625,6 +2770,7 @@
     "refreshFailed": "Làm mới thất bại"
   },
   "wakeup": {
+    "networkNotice": "Chạy tác vụ đánh thức hoặc kiểm thử sẽ gửi yêu cầu đến mô hình của Google. Việc này có thể dẫn đến xác minh bổ sung hoặc hạn chế tài khoản tạm thời.",
     "failureAlert": {
       "title": "Tác vụ đánh thức thất bại"
     },
@@ -2677,6 +2823,7 @@
     "historyPromptLabel": "Từ đánh thức: {{prompt}}",
     "errorUi": {
       "acpCliUnavailable": "Cài đặt hoặc cập nhật Antigravity CLI để dùng ACP.",
+      "acpProbeTimeout": "Đã hết thời gian kiểm tra hỗ trợ ACP của Antigravity CLI. Hãy thử lại sau.",
       "acpAuthRequired": "Cấp lại quyền ACP cho tài khoản Antigravity này.",
       "acpTimeout": "Đã hết thời gian đánh thức qua ACP.",
       "acpInteractive": "ACP yêu cầu công cụ hoặc dữ liệu nhập khi đánh thức.",
@@ -3369,8 +3516,7 @@
         "normal": "Chế độ thường",
         "incognito": "Chế độ ẩn danh",
         "unavailable": "Không tìm thấy trình duyệt có chế độ riêng tư.",
-        "sessionInvalid": "Liên kết đăng nhập đã hết hạn. Hãy làm mới và thử lại.",
-        "launchFailed": "Không thể mở trình duyệt. Hãy thử lại."
+        "sessionInvalid": "Liên kết đăng nhập đã hết hạn. Hãy làm mới và thử lại."
       }
     },
     "token": {
@@ -6655,7 +6801,7 @@
         "route_direct": "Buộc kết nối trực tiếp",
         "route_env": "Tệp .env phía ứng dụng",
         "route_environment": "Môi trường kế thừa",
-        "route_system": "Proxy Windows",
+        "route_system": "Proxy hệ thống",
         "route_network": "Tuyến mạng mặc định",
         "route_unknown": "Chưa xác định",
         "progressCountries": "Dự kiến: {{expected}} · Ghi nhận: {{actual}}",
@@ -6667,7 +6813,7 @@
         "source_saved": "Đã lưu cho tài khoản này",
         "source_env": "Tệp .env của ứng dụng",
         "source_environment": "Biến môi trường kế thừa",
-        "source_system": "Proxy hệ thống Windows",
+        "source_system": "Proxy hệ thống",
         "source_none": "Không tìm thấy proxy tường minh",
         "source_unknown": "Không nhận diện được",
         "hint": "Chỉ hỗ trợ HTTP_PROXY, HTTPS_PROXY, ALL_PROXY và NO_PROXY. Áp dụng lần khởi chạy tiếp theo từ Cockpit với cài đặt ứng dụng; giữ nguyên các mục .env khác.",
@@ -7004,6 +7150,7 @@
       "noCredit": "Không còn lượt khả dụng",
       "pending": "Đang chờ xác nhận",
       "unconfirmed": "Chưa xác nhận kết quả",
+      "rejected": "Yêu cầu bị từ chối; chưa dùng thẻ nào",
       "manual": "Dùng thủ công",
       "expiry": "Tự động · sắp hết hạn",
       "weekly": "Tự động · hạn mức tuần",
@@ -7227,7 +7374,12 @@
       "scopeAnyGroup": "Bất kỳ nhóm mô hình nào",
       "scopeSelectedGroups": "Nhóm mô hình đã chọn",
       "selectedGroups": "Nhóm đã chọn",
-      "selectedGroupsEmpty": "Không có nhóm mô hình nào khả dụng"
+      "selectedGroupsEmpty": "Không có nhóm mô hình nào khả dụng",
+      "claudeFamily": "Theo dõi hạn mức mô hình Claude",
+      "antigravityFamily": "Theo dõi hạn mức mô hình Antigravity (Gemini / Carbon)",
+      "familyThreshold": "Ngưỡng riêng (%)",
+      "familyThresholdInherit": "Dùng ngưỡng hiện có",
+      "familyThresholdHint": "Để trống để dùng các ngưỡng chung và ngưỡng 5 giờ / hằng tuần ở trên. Ngưỡng riêng áp dụng cho mọi khoảng hạn mức trong nhóm đó. Các nhóm bị tắt không tham gia kích hoạt, kiểm tra ứng viên và xếp hạng; tín dụng vẫn được kiểm tra riêng."
     },
     "quotaAlert": {
       "title": "Cảnh báo hạn mức",
@@ -8279,7 +8431,26 @@
     },
     "syncFailed": "Đồng bộ thất bại: {{error}}",
     "syncSuccess": "Đã đồng bộ {{count}} tài khoản với WorkBuddy",
-    "syncToWorkbuddy": "Đồng bộ tới WorkBuddy"
+    "syncToWorkbuddy": "Đồng bộ tới WorkBuddy",
+    "injectToEditors": "Tiêm trạng thái đăng nhập",
+    "injectConfirm": "Thao tác này ghi trạng thái đăng nhập của tài khoản hiện tại vào đích. Tiếp tục?",
+    "injectConfirmCli": "Thoát các phiên CodeBuddy CLI đang chạy trước khi tiếp tục. Trạng thái đăng nhập của tài khoản đã chọn sẽ được lưu trên thiết bị này và dùng khi mở cbc lần sau. Tiếp tục?",
+    "injectHint": "Ghi trạng thái đăng nhập của tài khoản hiện tại vào đích (plugin VS Code / IDE JetBrains / CLI) mà không đóng chương trình đang chạy. Phiên hiện tại vẫn dùng tài khoản cũ; hãy khởi động lại để tài khoản mới có hiệu lực (VS Code: trong 24 giờ; cbc: thoát rồi chạy lại).",
+    "injectToVSCodeExt": "Chen vao plugin VS Code",
+    "injectToJetBrains": "Chen vao JetBrains IDE",
+    "injectToCli": "Tiêm vào CLI (cbc)",
+    "injectResult": {
+      "vscodeExt": "Da ghi trang thai dang nhap cua {{account}} (plugin CodeBuddy cho VS Code). {{hint}}.",
+      "jetbrains": "Da ghi trang thai dang nhap cua {{account}} (JetBrains IDE). {{hint}}.",
+      "cli": "Đã ghi trạng thái đăng nhập cho {{account}} (CodeBuddy CLI). {{hint}}.",
+      "unknown": "Da ghi trang thai dang nhap cua {{account}}. {{hint}}."
+    },
+    "injectReloadHint": {
+      "restartVscode24h": "Khoi dong lai VS Code de co hieu luc, trong vong 24 gio",
+      "restartIde": "Khoi dong lai IDE de co hieu luc",
+      "restartCli": "cbc mới khởi động sẽ áp dụng ngay; cbc đang chạy cần khởi động lại, nếu không việc làm mới token sẽ ghi đè lần tiêm này",
+      "unknown": "Khoi dong lai trinh soan thao de co hieu luc"
+    }
   },
   "workbuddyAi": {
     "search": "Tìm tài khoản WorkBuddy AI",
@@ -8305,6 +8476,10 @@
   "workbuddy": {
     "errors": {
       "nodeAppPath": "Đường dẫn này trỏ đến môi trường chạy Node ({{path}}). Hãy chọn WorkBuddy.exe.",
+      "keyBindingUnavailable": "Phiên bản WorkBuddy đã cài đặt không hỗ trợ đọc khóa mã hóa trong nền. Hãy cập nhật WorkBuddy lên phiên bản 5.12.0 trở lên rồi thử lại.",
+      "keyPreparing": "Đang chuẩn bị khóa mã hóa WorkBuddy. Vui lòng thử lại sau giây lát.",
+      "keyReadTimedOut": "Đã hết thời gian chờ đọc khóa mã hóa WorkBuddy. Vui lòng thử lại.",
+      "keyWorkerFailed": "Không thể bắt đầu đọc khóa mã hóa WorkBuddy. Vui lòng thử lại.",
       "keyProcessFailed": "Không đọc được khóa chính thức của WorkBuddy. Dữ liệu đăng nhập được giữ nguyên. Hãy kiểm tra đường dẫn ứng dụng ({{path}}) trong Cài đặt, sau đó kiểm tra bản cập nhật."
     },
     "desktopEdition": "WorkBuddy (bản Trung Quốc)",
@@ -9957,6 +10132,30 @@
     "saved": "Đã lưu. Áp dụng cho yêu cầu mới."
   },
   "antigravityTokenUsage": {
+    "activity": {
+      "previous": "Trang trước",
+      "next": "Trang sau",
+      "title": "Mức sử dụng theo phút",
+      "count": "{{formatted}} bản ghi",
+      "description": "Các hàng nhóm yêu cầu theo phút, cuộc trò chuyện, mô hình và nhà cung cấp. Mở cuộc trò chuyện để xem từng yêu cầu.",
+      "time": "Thời gian",
+      "source": "Phiên bản / nguồn",
+      "allSources": "Tất cả nguồn",
+      "main": "Phiên bản ứng dụng chính",
+      "secondary": "Phiên bản ứng dụng phụ {{number}}",
+      "modelProvider": "Mô hình / nhà cung cấp",
+      "newInput": "Đầu vào không đệm",
+      "cacheRead": "Đọc bộ đệm",
+      "cacheWrite": "Ghi bộ đệm",
+      "cacheHit": "Tỷ lệ trúng bộ nhớ đệm",
+      "cacheFormula": "Lượng đọc bộ nhớ đệm ÷ (đầu vào chưa lưu + lượng ghi + lượng đọc), dựa trên số token được báo cáo.",
+      "estimated": "Token ước tính",
+      "loading": "Đang tải mức sử dụng…",
+      "empty": "Không có mức sử dụng phù hợp với bộ lọc.",
+      "page": "Trang {{page}} / {{total}}",
+      "hourly": "Mức sử dụng theo giờ",
+      "unknownTime": "Không ghi nhận thời gian"
+    },
     "context": {
       "requestContext": "Ngữ cảnh yêu cầu",
       "coverage": "{{reported}} lượt ghi nhận · {{estimated}} lượt ước tính · {{missing}} lượt thiếu dữ liệu",
@@ -10016,7 +10215,10 @@
       "label": "Thư mục dữ liệu:",
       "customBadge": "Tùy chỉnh",
       "choose": "Đổi thư mục",
-      "reset": "Mặc định"
+      "reset": "Mặc định",
+      "instanceDirs": "Đã bao gồm {{count}} thư mục dữ liệu của phiên bản phụ",
+      "instanceDirs_one": "Đã bao gồm {{count}} thư mục dữ liệu của phiên bản phụ",
+      "instanceDirs_other": "Đã bao gồm {{count}} thư mục dữ liệu của phiên bản phụ"
     },
     "actions": {
       "refresh": "Làm mới",
@@ -10415,11 +10617,60 @@
     }
   },
   "antigravity": {
+    "ssh": {
+      "description": "Khi chuyển tài khoản Antigravity, đồng bộ tài khoản với các máy chủ SSH đã chọn đang kết nối.",
+      "configured": "Máy chủ đã cấu hình: {{count}}",
+      "modalHint": "Chọn máy chủ SSH cần đồng bộ khi chuyển tài khoản Antigravity.",
+      "hosts": "Máy chủ SSH",
+      "selected": "Đã chọn: {{count}}",
+      "noHosts": "Không tìm thấy máy chủ SSH Antigravity đang kết nối.",
+      "offlineHint": "Cấu hình của máy chủ ngoại tuyến vẫn được giữ. Sau khi kết nối lại, máy chủ có thể đồng bộ ở lần chuyển tài khoản tiếp theo.",
+      "confirmAgain": "Xác nhận lại",
+      "limit": "Bạn có thể chọn tối đa {{count}} máy chủ.",
+      "loadFailed": "Không thể tải cấu hình đồng bộ SSH.",
+      "discoveryFailed": "Không thể kiểm tra kết nối SSH. Hãy làm mới danh sách rồi thử lại.",
+      "saveFailed": "Không thể lưu cấu hình đồng bộ SSH.",
+      "stale": "Cấu hình đã thay đổi. Hãy mở lại cửa sổ này.",
+      "targetChanged": "Không thể xác minh máy chủ đã chọn. Hãy làm mới danh sách rồi xác nhận danh tính máy chủ.",
+      "synced": "Máy chủ SSH đã đồng bộ: {{count}}",
+      "restartHint": "Dịch vụ Antigravity sẽ khởi động lại trên từng máy chủ đã chọn. Tác nhân và thiết bị đầu cuối đang chạy có thể bị gián đoạn.",
+      "failed": "Không thể xác nhận việc chuyển tài khoản qua SSH. Hãy kiểm tra cửa sổ SSH trước khi thử lại.",
+      "status": {
+        "offline": "Ngoại tuyến",
+        "changed": "Danh tính đã thay đổi",
+        "unverified": "Không thể xác minh danh tính"
+      },
+      "outcome": {
+        "reconnect": "Đã cập nhật thông tin xác thực của {{host}}. Hãy kết nối lại trong cửa sổ SSH tương ứng.",
+        "unverified": "Đã cập nhật thông tin xác thực của {{host}}. Hãy kiểm tra tài khoản trong cửa sổ SSH tương ứng.",
+        "manualSignIn": "Hãy đăng nhập vào tài khoản Google đã chọn trong cửa sổ SSH của {{host}}.",
+        "incompatible": "Không thể xác nhận dịch vụ Antigravity trên {{host}} hỗ trợ tự động chuyển đổi tài khoản.",
+        "busy": "Dịch vụ Antigravity trên {{host}} đang bận. Hãy thử lại sau giây lát.",
+        "unavailable": "Không thể xác nhận kết nối đang hoạt động với {{host}}. Hãy kiểm tra cửa sổ SSH và thử lại.",
+        "failed": "Không thể xác nhận việc chuyển tài khoản trên {{host}}. Hãy kiểm tra cửa sổ SSH trước khi thử lại.",
+        "offline": "Đã bỏ qua {{host}} vì máy chủ đang ngoại tuyến.",
+        "identityChanged": "Danh tính của {{host}} đã thay đổi hoặc không thể xác minh. Hãy xác nhận lại trong cấu hình đồng bộ SSH.",
+        "interrupted": "Đồng bộ với {{host}} đã bị gián đoạn. Hãy kiểm tra cửa sổ SSH tương ứng.",
+        "cancelled": "Đã hủy đồng bộ với {{host}}."
+      }
+    },
     "proxy": {
       "followHint": "Sử dụng proxy toàn cục trong Cài đặt; nếu tắt sẽ dùng mạng mặc định.",
       "independentHint": "Chỉ áp dụng cho tài khoản này và được ưu tiên hơn proxy toàn cục.",
       "quotaHint": "Sau khi lưu, lần làm mới hạn mức tiếp theo sẽ dùng proxy này.",
-      "invalidUrl": "URL proxy không được hỗ trợ. Chỉ hỗ trợ http, https, socks5 và socks5h.",
+      "sourceLabel": "Loại lối ra",
+      "sourceResource": "Nút tài nguyên",
+      "sourceDirect": "Địa chỉ trực tiếp",
+      "directHint": "Hỗ trợ HTTP, HTTPS, SOCKS5 và SOCKS5H với tên người dùng và mật khẩu tùy chọn. Thông tin đăng nhập được mã hóa và không hiển thị trong danh sách tài khoản.",
+      "directAuthSaved": "Thông tin đăng nhập đã được lưu. Để trống tên người dùng và mật khẩu để giữ nguyên.",
+      "directAuthRequired": "Khi nhập mật khẩu thì cũng phải nhập tên người dùng.",
+      "entryUnavailable": "Không thể khởi động cổng proxy cục bộ; thiết lập trước đó được giữ nguyên. Hãy thử lại sau hoặc khởi động lại Cockpit.",
+      "showPassword": "Hiện mật khẩu",
+      "hidePassword": "Ẩn mật khẩu",
+      "authBadge": "Có xác thực",
+      "legacyNotice": "Tài khoản này vẫn dùng URL proxy cũ, chỉ có hiệu lực với CLI đọc biến môi trường.",
+      "legacyMigrate": "Dùng địa chỉ trực tiếp",
+      "invalidUrl": "Địa chỉ proxy không hợp lệ. Chỉ hỗ trợ http, https, socks5 và socks5h, và phải nhập máy chủ cùng cổng.",
       "restartHint": "Khởi động lại Antigravity sau khi liên kết lần đầu, xóa liên kết hoặc đổi tài khoản. Lỗi proxy không bao giờ chuyển sang kết nối trực tiếp.",
       "hostHint": "Giữ Cockpit đang chạy. Sau khi khởi động lại Cockpit, hãy mở lại ứng dụng khách qua Cockpit để khôi phục cổng proxy."
     }

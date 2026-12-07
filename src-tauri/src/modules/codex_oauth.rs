@@ -797,6 +797,37 @@ fn official_client_stable_id() -> String {
     }
 }
 
+use super::authorization_browser as browser;
+
+fn browser_authorization_url(pending: &OAuthState, login_id: &str) -> Result<String, String> {
+    if pending.login_id != login_id
+        || pending.expires_at <= now_timestamp()
+        || pending.code.is_some()
+        || pending.device_auth_id.is_some()
+        || pending.proxy_required
+    {
+        return Err("CODEX_PRIVATE_BROWSER_SESSION_INVALID".into());
+    }
+    Ok(pending.auth_url.clone())
+}
+
+pub(crate) fn open_oauth_browser(login_id: &str, browser_id: &str) -> Result<(), String> {
+    hydrate_oauth_state_if_missing();
+    let auth_url = {
+        let state = OAUTH_STATE.lock().map_err(|_| "AUTHORIZATION_BROWSER_OPEN_FAILED")?;
+        let pending = state.as_ref().ok_or("CODEX_PRIVATE_BROWSER_SESSION_INVALID")?;
+        browser_authorization_url(pending, login_id)?
+    };
+    let link = browser::web_url(&auth_url)?;
+    if link.scheme() != "https"
+        || link.host_str() != Some("chatgpt.com")
+        || link.path() != "/codex/desktop-auth"
+    {
+        return Err("CODEX_PRIVATE_BROWSER_SESSION_INVALID".into());
+    }
+    browser::open_browser(browser_id, &link)
+}
+
 /// 将授权地址包装成官方桌面使用的 hosted login 地址。
 fn hosted_auth_url(auth_url: &str) -> String {
     format!(
@@ -804,6 +835,26 @@ fn hosted_auth_url(auth_url: &str) -> String {
         OFFICIAL_HOSTED_AUTH_ENDPOINT,
         urlencoding::encode(auth_url)
     )
+}
+
+#[cfg(test)]
+#[test]
+fn explicit_browser_uses_only_the_active_browser_login() {
+    let mut state: OAuthState = serde_json::from_value(serde_json::json!({
+        "login_id": "active", "auth_url": hosted_auth_url("https://auth.openai.com/oauth/authorize"),
+        "redirect_uri": "http://localhost:1455/auth/callback",
+        "code_verifier": "test", "state": "state", "port": 1455, "expires_at": now_timestamp() + 60,
+    })).unwrap();
+    assert_eq!(browser_authorization_url(&state, "active").unwrap(), state.auth_url);
+    assert!(browser_authorization_url(&state, "another").is_err());
+    state.device_auth_id = Some("device".to_string());
+    assert!(browser_authorization_url(&state, "active").is_err());
+    state.device_auth_id = None;
+    state.proxy_required = true;
+    assert!(browser_authorization_url(&state, "active").is_err());
+    state.proxy_required = false;
+    state.expires_at = 0;
+    assert!(browser_authorization_url(&state, "active").is_err());
 }
 
 fn authorize_url_matches_pending(url: &Url, pending: &OAuthState) -> bool {
@@ -1030,37 +1081,6 @@ fn windows_default_browser_prog_id() -> Option<String> {
 }
 
 #[cfg(target_os = "windows")]
-fn expand_windows_env_vars(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let mut rest = raw;
-    while let Some(start) = rest.find('%') {
-        out.push_str(&rest[..start]);
-        let after_start = &rest[start + 1..];
-        if let Some(end) = after_start.find('%') {
-            let var_name = &after_start[..end];
-            if !var_name.is_empty() {
-                if let Some(val) = std::env::var_os(var_name) {
-                    out.push_str(&val.to_string_lossy());
-                    rest = &after_start[end + 1..];
-                    continue;
-                }
-            }
-            out.push('%');
-            out.push_str(var_name);
-            out.push('%');
-            rest = &after_start[end + 1..];
-        } else {
-            out.push('%');
-            out.push_str(after_start);
-            rest = "";
-            break;
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-#[cfg(target_os = "windows")]
 fn windows_prog_id_executable(prog_id: &str) -> Option<std::path::PathBuf> {
     let trimmed_id = prog_id.trim();
     if trimmed_id.is_empty() {
@@ -1083,7 +1103,7 @@ fn windows_prog_id_executable(prog_id: &str) -> Option<std::path::PathBuf> {
         let trimmed = value.trim();
         (!trimmed.is_empty()).then_some(trimmed)
     })?;
-    let expanded = expand_windows_env_vars(command_line);
+    let expanded = browser::expand_windows_env_vars(command_line);
     parse_windows_command_executable(&expanded).filter(|path| path.is_file())
 }
 
@@ -1337,14 +1357,6 @@ fn linux_browser_names(desktop_id: &str) -> &[&str] {
 }
 
 #[cfg(target_os = "linux")]
-fn find_binary_in_path(name: &str) -> Option<std::path::PathBuf> {
-    let path_var = std::env::var_os("PATH")?;
-    std::env::split_paths(&path_var)
-        .map(|dir| dir.join(name))
-        .find(|candidate| candidate.is_file())
-}
-
-#[cfg(target_os = "linux")]
 fn open_linux_private_browser(
     auth_url: &str,
 ) -> Result<(std::path::PathBuf, PrivateBrowserKind), String> {
@@ -1365,13 +1377,13 @@ fn open_linux_private_browser(
         .and_then(|desktop_id| {
             linux_browser_names(&desktop_id).iter().find_map(|binary| {
                 let kind = PrivateBrowserKind::from_system_identifier(binary)?;
-                find_binary_in_path(binary).map(|path| (path, kind))
+                browser::find_binary_in_path(binary).map(|path| (path, kind))
             })
         })
         .or_else(|| {
             candidates
                 .iter()
-                .find_map(|(binary, kind)| find_binary_in_path(binary).map(|path| (path, *kind)))
+                .find_map(|(binary, kind)| browser::find_binary_in_path(binary).map(|path| (path, *kind)))
         })
         .ok_or_else(|| "CODEX_PRIVATE_BROWSER_UNAVAILABLE".to_string())?;
 

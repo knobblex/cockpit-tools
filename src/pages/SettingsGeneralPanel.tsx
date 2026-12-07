@@ -1,6 +1,8 @@
+import { AntigravityAutoSwitchFamilySettings } from '../components/AntigravityAutoSwitchFamilySettings';
 import { QoderLaunchPathFields } from '../components/QoderCnLaunchDialog';
 import { PlatformLaunchPathField } from '../components/PlatformLaunchPathField';
-import { AntigravityDesktopSettingsFields } from '../components/antigravity/AntigravityDesktopSettings';
+import { AntigravityCommonSettingsVisibility, AntigravityDesktopSettingsFields } from '../components/antigravity/AntigravityDesktopSettings';
+import { AntigravitySshSyncSettingsControl } from '../components/antigravity/AntigravitySshSyncSettingsControl';
 import { LaunchPathSettingsButton } from '../components/LaunchPathSettingsButton';
 import { MenuBarLeftClickSetting } from '../components/MenuBarLeftClickSetting';
 import { invoke } from '@tauri-apps/api/core';
@@ -62,6 +64,8 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
     autoSwitchEnabled,
     autoSwitchSelectedAccountIds,
     autoSwitchThreshold,
+    agFamilySettings,
+    setAgFamilySettings,
     agWindowThresholdsEnabled,
     agFiveHourThreshold,
     agWeeklyThreshold,
@@ -1165,7 +1169,7 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
               <div className="settings-row">
                 <div className="row-label">
                   <div className="row-title">{t('settings.general.autoRefresh')}</div>
-                  <div className="row-desc">{t('settings.general.autoRefreshDesc')}</div>
+                  <div className="row-desc">{t('settings.general.antigravityAutoRefreshDesc')}</div>
                 </div>
                 <div className="row-control">
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -1256,7 +1260,9 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
                 </div>
               </div>
 
+              <AntigravitySshSyncSettingsControl />
               <div className="settings-row"><PlatformLaunchPathField target="antigravity_legacy" /></div>
+              <AntigravityCommonSettingsVisibility variant="general" />
               <AntigravityDesktopSettingsFields
                 settings={antigravityDesktopSettings}
                 variant="general"
@@ -1390,6 +1396,9 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
                   </div>
                 );
               })}
+              {autoSwitchEnabled && <AntigravityAutoSwitchFamilySettings
+                variant="general" config={agFamilySettings}
+                onChange={(updates) => setAgFamilySettings((previous) => ({ ...previous, ...updates }))} />}
               {autoSwitchEnabled && (
                 <div className="settings-row">
                   <div className="row-label">
@@ -1578,7 +1587,7 @@ export function SettingsGeneralPanel(props: SettingsPageViewProps) {
                   })}
                   {renderCurrentAccountRefreshRow('claude')}
                   {renderAccountLevelRefreshConfig('claude')}
-                  {isMacOS && (
+                  {(isMacOS || isWindows) && (
                     <div className="settings-row">
                       <div className="row-label">
                         <div className="row-title">{t('settings.general.claudeShareCodeSessionsOnSwitch')}</div>

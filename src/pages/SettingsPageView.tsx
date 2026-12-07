@@ -5,7 +5,8 @@ import { AntigravityUpstreamTool } from '../local-tools/antigravity/AntigravityU
 import { UnlockFireworksOverlay } from '../components/UnlockFireworksOverlay';
 import { SettingsAccountTransferSection } from '../components/SettingsAccountTransferSection';
 import { SettingsWebdavSyncSection } from '../components/SettingsWebdavSyncSection';
-import { SettingsInstanceCleanupSection } from '../components/SettingsInstanceCleanupSection';
+import { SettingsStorageOverviewSection } from '../components/SettingsStorageOverviewSection';
+import { SettingsDesktopCliSection } from '../components/SettingsDesktopCliSection';
 import { AntigravityMenuBarQuotaSelect } from '../components/AntigravityMenuBarQuotaSelect';
 import { SingleSelectDropdown } from '../components/SingleSelectDropdown';
 import './settings/Settings.css';
@@ -131,7 +132,7 @@ export function SettingsPageView(props: SettingsPageViewProps) {
 
         {(dataVisited || activeTab === 'data') && (
           <div hidden={activeTab !== 'data'}>
-            <SettingsInstanceCleanupSection />
+            <SettingsStorageOverviewSection />
             <SettingsAccountTransferSection />
             <SettingsWebdavSyncSection />
           </div>
@@ -441,6 +442,8 @@ export function SettingsPageView(props: SettingsPageViewProps) {
                 {t('settings.about.slogan')}
               </p>
             </div>
+
+            <SettingsDesktopCliSection />
 
             <div className="credits-list">
               <button className="credit-item" onClick={() => openLink('https://github.com/jlcodes99')}>

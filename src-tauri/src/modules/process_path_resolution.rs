@@ -153,7 +153,7 @@ pub(crate) fn spawn_open_app_with_antigravity_proxy(
     app_root: &str,
     args: &[String],
     force_new_instance: bool,
-    proxy: Option<&AntigravityDesktopProxy>,
+    proxy: &AntigravityLaunchProxy,
 ) -> Result<u32, String> {
     let mut cmd = Command::new("open");
     sanitize_macos_gui_launch_env(&mut cmd);
@@ -2371,7 +2371,7 @@ pub fn ensure_antigravity_launch_path_configured() -> Result<(), String> {
     resolve_antigravity_launch_path().map(|_| ())
 }
 
-fn resolve_antigravity_legacy_launch_path() -> Result<std::path::PathBuf, String> {
+pub(crate) fn resolve_antigravity_legacy_launch_path() -> Result<std::path::PathBuf, String> {
     inspect_preview_desktop_path("antigravity_legacy")
         .and_then(|path| path.resolved_path)
         .ok_or_else(|| app_path_missing_error("antigravity_legacy"))

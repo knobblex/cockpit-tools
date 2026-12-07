@@ -16,6 +16,11 @@ pub fn try_run_antigravity_background_worker() -> Option<i32> {
 }
 
 #[cfg(target_os = "windows")]
+pub fn try_record_antigravity_ssh_host_key_proof() -> Option<i32> {
+    modules::antigravity_ssh::try_record_host_key_proof()
+}
+
+#[cfg(target_os = "windows")]
 pub fn try_run_codex_package_launcher() -> Option<i32> {
     modules::process::codex_package_launcher::try_run()
 }
@@ -368,6 +373,7 @@ pub fn run() {
             // 存储全局 AppHandle
             let _ = APP_HANDLE.set(app.handle().clone());
             modules::codex_quota_history::start_maintenance();
+            modules::claude_account::start_desktop_storage_maintenance();
 
             if let Err(err) = modules::app_lifecycle::install_system_shutdown_listener() {
                 logger::log_warn(&format!("[Lifecycle] 安装系统关机监听失败: {}", err));
@@ -476,6 +482,7 @@ pub fn run() {
 
             tauri::async_runtime::spawn(modules::codex_proxy_catalog::auto_refresh_loop());
             tauri::async_runtime::spawn(commands::account::auto_refresh::run(app.handle().clone()));
+            tauri::async_runtime::spawn(modules::account_usage_attribution::run());
             modules::codex_reset_automation::schedule_migration();
             tauri::async_runtime::spawn(modules::codex_subscription_refresh::run());
             tauri::async_runtime::spawn(modules::codex_proxy_desktop_router::restore_on_startup());
@@ -823,11 +830,16 @@ pub fn run() {
             commands::account::delete_antigravity_recycled_accounts,
             commands::account::reorder_accounts,
             commands::account::get_current_account,
+            commands::account::get_antigravity_quota_capsule_sync_status,
             commands::account::set_current_account,
             commands::account::fetch_account_quota,
             commands::account::refresh_all_quotas,
             commands::account::refresh_current_quota,
             commands::account::switch_account,
+            commands::account::switch_antigravity_account_from_dialog,
+            modules::antigravity_ssh::list_antigravity_ssh_targets,
+            modules::antigravity_ssh::get_antigravity_ssh_sync_config,
+            modules::antigravity_ssh::save_antigravity_ssh_sync_config,
             commands::account::antigravity_launch_current,
             commands::account::sync_antigravity_standalone_acp,
             commands::account::cli_launch::switch_antigravity_cli,
@@ -838,7 +850,9 @@ pub fn run() {
             commands::account::update_account_tags,
             commands::account::update_account_notes,
             commands::account::update_account_note,
-            commands::account::update_antigravity_account_egress_proxy,
+            commands::antigravity_cli_install::antigravity_cli_install_status,
+            commands::antigravity_cli_install::antigravity_cli_install_start,
+            commands::antigravity_cli_install::antigravity_cli_install_cancel,
             commands::antigravity_proxy::antigravity_proxy_list,
             commands::platform_account_proxy::platform_account_proxy_list,
             commands::platform_account_proxy::platform_account_proxy_get,
@@ -846,6 +860,8 @@ pub fn run() {
             commands::platform_account_proxy::platform_account_proxy_clear,
             commands::antigravity_proxy::antigravity_proxy_get,
             commands::antigravity_proxy::antigravity_proxy_bind,
+            commands::antigravity_proxy::antigravity_proxy_bind_direct,
+            commands::antigravity_proxy::antigravity_proxy_set_mode,
             commands::antigravity_proxy::antigravity_proxy_clear,
             commands::account::fetch_account_note_mail_url,
             commands::account::load_account_group_snapshot,
@@ -1015,6 +1031,7 @@ pub fn run() {
             commands::system::diagnostics_frontend_stage,
             commands::system::diagnostics_frontend_ready,
             commands::system::diagnostics_capture_event,
+
             commands::system::get_general_config,
             commands::system::get_available_terminals,
             commands::system::patch_general_config,
@@ -1033,6 +1050,11 @@ pub fn run() {
             commands::cli_launch_path::get_platform_launch_path,
             commands::cli_launch_path::scan_platform_launch_paths,
             commands::cli_launch_path::save_cli_launch_path,
+            commands::desktop_cli::desktop_cli_status,
+            commands::desktop_cli::desktop_cli_install,
+            commands::desktop_cli::desktop_cli_add_to_path,
+            commands::desktop_cli::desktop_cli_mcp_config,
+            commands::desktop_cli::desktop_cli_export_skill,
             commands::system::launch_opencode_current,
             commands::system::validate_codex_app_path,
             commands::system::set_claude_app_scan_roots,
@@ -1204,23 +1226,12 @@ pub fn run() {
             commands::codex::refresh_all_codex_quotas,
             commands::codex::refresh_current_codex_quota,
             commands::codex::codex_oauth_login_start,
-            commands::chatgpt_plan::chatgpt_plan_start_login,
-            commands::chatgpt_plan::chatgpt_plan_poll_login,
-            commands::chatgpt_plan::chatgpt_plan_cancel_login,
-            commands::chatgpt_plan::chatgpt_plan_submit_callback_url,
-            commands::chatgpt_plan::chatgpt_plan_open_incognito_window,
             commands::chatgpt_plan::chatgpt_plan_list_accounts,
-            commands::chatgpt_plan::chatgpt_plan_list_models,
-            commands::chatgpt_plan::chatgpt_plan_verify,
-            commands::chatgpt_plan::chatgpt_plan_check_authorization,
-            commands::chatgpt_plan::chatgpt_plan_bind_account,
-            commands::chatgpt_plan::chatgpt_plan_disconnect,
-            commands::chatgpt_plan_service::chatgpt_plan_join,
-            commands::chatgpt_plan_service::chatgpt_plan_set_service_mode,
-            commands::chatgpt_plan_service::chatgpt_plan_unbind_account,
-            commands::chatgpt_plan_service::chatgpt_plan_release_authorization,
-            commands::chatgpt_plan_service::chatgpt_plan_remove_from_service,
             commands::codex::codex_oauth_device_auth_start,
+            modules::authorization_browser::authorization_list_browsers,
+            modules::authorization_browser::authorization_validate_browser,
+            commands::codex::codex_oauth_open_browser,
+            modules::authorization_browser::authorization_open_link,
             commands::codex::codex_oauth_open_incognito_window,
             commands::codex::codex_oauth_open_incognito_browser,
             commands::codex::codex_oauth_login_completed,
@@ -1360,6 +1371,7 @@ pub fn run() {
             commands::codex::codex_local_access_query_stats,
             commands::codex::codex_local_access_monthly_token_alert,
             commands::codex::codex_local_access_query_account_window_stats,
+
             commands::codex::codex_local_access_query_request_logs,
             commands::codex::codex_account_proxy_recent_requests,
             commands::codex::codex_local_access_prepare_restart,
@@ -1507,11 +1519,19 @@ pub fn run() {
             commands::codebuddy_cn::codebuddy_cn_oauth_login_start,
             commands::codebuddy_cn::codebuddy_cn_oauth_login_complete,
             commands::codebuddy_cn::codebuddy_cn_oauth_login_cancel,
+            commands::codebuddy_cn::codebuddy_cn_wxide_login_start,
+            commands::codebuddy_cn::codebuddy_cn_wxide_login_complete,
+            commands::codebuddy_cn::codebuddy_cn_wxide_login_cancel,
             commands::codebuddy_cn::add_codebuddy_cn_account_with_token,
             commands::codebuddy_cn::update_codebuddy_cn_account_tags,
             commands::codebuddy_cn::get_codebuddy_cn_accounts_index_path,
             commands::codebuddy_cn::inject_codebuddy_cn_to_vscode,
+            commands::codebuddy_cn::issue_inject_confirm_token,
+            commands::codebuddy_cn::inject_codebuddy_cn_to_vscode_ext,
+            commands::codebuddy_cn::inject_codebuddy_cn_to_cli,
             commands::codebuddy_cn::sync_codebuddy_cn_to_workbuddy,
+            commands::jetbrains::jetbrains_list_targets,
+            commands::jetbrains::inject_codebuddy_cn_to_jetbrains,
             // WorkBuddy Commands
             commands::workbuddy_ai::list_workbuddy_ai_accounts,
             commands::workbuddy_ai::delete_workbuddy_ai_accounts,
@@ -1942,6 +1962,9 @@ pub fn run() {
             commands::codex_instance::codex_execute_instance_launch_command,
             // Instance Commands
             commands::instance::get_instance_defaults,
+            commands::instance_storage_cleanup::read_cached_storage_overview,
+            commands::instance_storage_cleanup::refresh_storage_overview,
+            commands::instance_storage_cleanup::cancel_storage_overview_scan,
             commands::instance_storage_cleanup::scan_orphan_instance_dirs,
             commands::instance_storage_cleanup::delete_orphan_instance_dirs,
             commands::instance::list_instances,
@@ -1956,6 +1979,7 @@ pub fn run() {
             commands::instance::close_all_instances,
             commands::antigravity_legacy_instance::antigravity_legacy_get_instance_defaults,
             commands::antigravity_legacy_instance::antigravity_legacy_list_instances,
+            commands::antigravity_legacy_instance::antigravity_legacy_active_accounts,
             commands::antigravity_legacy_instance::antigravity_legacy_create_instance,
             commands::antigravity_legacy_instance::antigravity_legacy_update_instance,
             commands::antigravity_legacy_instance::antigravity_legacy_delete_instance,
@@ -1964,6 +1988,7 @@ pub fn run() {
             commands::antigravity_legacy_instance::antigravity_legacy_open_instance_window,
             commands::antigravity_legacy_instance::antigravity_legacy_close_all_instances,
             commands::antigravity_token_usage::antigravity_query_token_usage,
+            commands::antigravity_token_usage::antigravity_query_account_window_costs,
             commands::antigravity_token_usage::antigravity_sync_token_usage,
             commands::antigravity_token_usage::antigravity_get_conversation_token_detail,
             commands::antigravity_token_usage::antigravity_get_token_usage_settings,

@@ -1,3 +1,4 @@
+import { AntigravityAutoSwitchFamilySettings } from './AntigravityAutoSwitchFamilySettings';
 import { GeminiDesktopSettingsPanel } from './gemini/GeminiDesktopSettingsPanel';
 import { isPlatformAvailable } from '../types/platform';
 import { QoderLaunchPathFields } from './QoderCnLaunchDialog';
@@ -12,7 +13,8 @@ import { CodexQuotaHistorySettings } from './codex/CodexQuotaHistorySettings';
 import { CodexProxyDirectHosts } from './codex/CodexProxyDirectHosts';
 import { getPlatformProxyId, PlatformProxySettings } from './PlatformProxySettings';
 import { SingleSelectDropdown } from './SingleSelectDropdown';
-import { AntigravityDesktopSettingsFields, readAntigravityDesktopSettings, type AntigravityDesktopSettings } from './antigravity/AntigravityDesktopSettings';
+import { AntigravityCommonSettingsVisibility, AntigravityDesktopSettingsFields, readAntigravityDesktopSettings, type AntigravityDesktopSettings } from './antigravity/AntigravityDesktopSettings';
+import { AntigravitySshSyncSettingsControl } from './antigravity/AntigravitySshSyncSettingsControl';
 import { MenuBarLeftClickSetting } from './MenuBarLeftClickSetting';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -70,6 +72,7 @@ import {
   type CurrentAccountRefreshPlatform,
   CURRENT_ACCOUNT_REFRESH_PREFERENCES_CHANGED_EVENT,
   loadCurrentAccountRefreshMinutesMap,
+  resolveCurrentAccountRefreshDescription,
   saveCurrentAccountRefreshMinutesMap,
 } from '../utils/currentAccountRefresh';
 import { setClaudeQuotaDisplayRemainingEnabled } from '../utils/claudeQuotaDisplayPreference';
@@ -82,6 +85,7 @@ import type {
 import { getDisplayGroups, type DisplayGroup } from '../services/groupService';
 import { useRemoteConfigStore } from '../stores/useRemoteConfigStore';
 import { usePlatformRuntimeSupport } from '../hooks/usePlatformRuntimeSupport';
+import { useAntigravityQuotaCapsuleSyncStatus } from '../hooks/useAntigravityQuotaCapsuleSyncStatus';
 import { AntigravityMenuBarQuotaSelect } from './AntigravityMenuBarQuotaSelect';
 import {
   readAccountsOverviewFilterPersistenceEnabled,
@@ -186,6 +190,10 @@ interface GeneralConfig extends AntigravityDesktopSettings {
   codex_local_access_entry_visible: boolean;
   codex_hide_relay_quota?: boolean;
   antigravity_dual_switch_no_restart_enabled: boolean;
+  auto_switch_claude_enabled?: boolean;
+  auto_switch_claude_threshold?: number | null;
+  auto_switch_antigravity_enabled?: boolean;
+  auto_switch_antigravity_threshold?: number | null;
   auto_switch_enabled: boolean;
   auto_switch_threshold: number;
   auto_switch_credits_enabled: boolean;
@@ -575,6 +583,11 @@ function StandardQuickSettingsPopover({
     useState<CurrentAccountRefreshMinutesMap>(() => buildDefaultCurrentAccountRefreshMinutesMap());
   const [antigravitySeamlessSwitchUnlocked, setAntigravitySeamlessSwitchUnlocked] = useState(
     isAntigravitySeamlessSwitchFeatureUnlocked,
+  );
+  const antigravityQuotaCapsuleSyncActive = useAntigravityQuotaCapsuleSyncStatus(
+    config !== null && readAntigravityDesktopSettings(config).antigravity_desktop_quota_capsule_enabled,
+    antigravityRuntimeTarget,
+    isOpen && type === 'antigravity',
   );
   const modalRef = useRef<HTMLDivElement>(null);
   const configRef = useRef<GeneralConfig | null>(null);
@@ -2394,6 +2407,9 @@ function StandardQuickSettingsPopover({
                     onChange={handleRefreshSelectChange}
                   />
                 )}
+                {type === 'antigravity' && (
+                  <div className="qs-hint">{t('settings.general.antigravityAutoRefreshDesc')}</div>
+                )}
               </div>
             </div>
 
@@ -2449,12 +2465,11 @@ function StandardQuickSettingsPopover({
                   />
                 )}
                 <div className="qs-hint" style={{ marginTop: 6 }}>
-                  {isCurrentAccountRefreshAllowed
-                    ? t('settings.general.currentAccountRefreshItemDesc')
-                    : t(
-                      'settings.general.currentAccountRefreshRequiresAutoRefresh',
-                      '需先开启“配额自动刷新”后，才能设置当前账号刷新。',
-                    )}
+                  {t(resolveCurrentAccountRefreshDescription({
+                    platform: currentAccountRefreshPlatform,
+                    autoRefreshAvailable: isCurrentAccountRefreshAllowed,
+                    quotaCapsuleSyncActive: antigravityQuotaCapsuleSyncActive,
+                  }))}
                 </div>
               </div>
             </div>
@@ -2527,6 +2542,8 @@ function StandardQuickSettingsPopover({
                     'antigravityLaunch.quickSwitchSetting',
                   )}
                 </div>
+                <AntigravitySshSyncSettingsControl variant="quick" />
+                <AntigravityCommonSettingsVisibility variant="quick" />
                 <AntigravityDesktopSettingsFields
                   settings={readAntigravityDesktopSettings(config)}
                   variant="quick"
@@ -2794,7 +2811,7 @@ function StandardQuickSettingsPopover({
               </div>
             )}
 
-            {type === 'claude' && isMacOS && (
+            {type === 'claude' && (isMacOS || isWindows) && (
               <div className="qs-section">
                 <div className="qs-row qs-row--top">
                   <div className="qs-row-label">
@@ -3531,6 +3548,9 @@ function StandardQuickSettingsPopover({
                         </div>
                       </>
                     )}
+
+                    <AntigravityAutoSwitchFamilySettings
+                      variant="quick-settings" config={config} onChange={saveConfig} />
 
                     <div className="qs-row">
                       <div className="qs-row-label">

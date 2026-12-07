@@ -7,6 +7,7 @@
     "standaloneAcpAccountChanged": "Etkin hesap değişti. Eşitlenecek hesabı yeniden seçin.",
     "standaloneAcpRelativeHome": "GEMINI_HOME için mutlak bir yol ayarlayın.",
     "desktopLanguage": "Masaüstü arayüz dili",
+    "desktopLanguageTooltip": "Masaüstü uygulamasının arayüz dilini yerel olarak değiştirir, Google’a istek göndermez.",
     "desktopLanguageEnglish": "İngilizce",
     "desktopLayout": "Arayüz düzeni",
     "desktopLayoutEngineering": "Yazılım mühendisliği",
@@ -17,8 +18,15 @@
     "desktopPermissionAuto": "Otomatik",
     "desktopPermissionTurbo": "Tam otomatik",
     "desktopQuotaCapsule": "Kota göstergesi",
+    "desktopQuotaCapsuleRecommended": "Önerilen",
+    "desktopQuotaCapsuleTooltip": "Cockpit’in otomatik yenilemesine bağlı kalmadan etkin Antigravity uygulamasından durumu okuyarak Cockpit içindeki kotayı otomatik yeniler. \"Kota Otomatik Yenileme\" devre dışı bırakıldığında da çalışır.",
+    "desktopQuotaCapsuleEnabledTooltip": "Yalnızca Antigravity, Cockpit Tools kullanılarak başlatıldığında çalışır.",
     "restoreDesktopDefaults": "İstemci varsayılanlarını geri yükle",
     "desktopSettingsHint": "Düzen ve yerel izinler, Antigravity Cockpit Tools üzerinden başlatıldığında uygulanır.",
+    "showCommonSettings": "Sık kullanılan ayarları göster",
+    "showCommonSettingsHint": "Masaüstü dilini, düzeni, izinleri ve kota kapsülünü hesap görünümünde gösterir.",
+    "hideCommonSettings": "Sık kullanılan ayarları kapat",
+    "hideCommonSettingsConfirm": "Sık kullanılan ayarlar hesap görünümünde gizlenir. Yeniden göstermek için sağ üstteki hızlı ayarlarda “Sık kullanılan ayarları göster” seçeneğini açın.",
     "desktopLanguageChinese": "Basitleştirilmiş Çince",
     "initializeTitle": "Antigravity IDE henüz başlatılmadı",
     "initializeThenSwitch": "Hesap değiştirmek için IDE’yi bir kez açın.",
@@ -229,6 +237,7 @@
     "inheritsPlatformHint": "Etkinse platformun vekil sunucusunu, aksi hâlde varsayılan vekil sunucu ayarlarını kullanır."
   },
   "common": {
+    "diagnosticOriginal": "Özgün hata iletisi",
     "moreActions": "Diğer işlemler",
     "activeFilters": "Filtreler · {{count}}",
     "commonSettings": "Sık kullanılan ayarlar",
@@ -237,6 +246,7 @@
       "hostUnavailable": "Cockpit Tools masaüstü uygulamasını bu veri diziniyle başlatıp yeniden deneyin.",
       "responseTimeout": "Cockpit Tools zamanında sonuç vermedi. Değişikliği tekrarlamadan önce mevcut durumu kontrol edin.",
       "versionMismatch": "CLI ve masaüstü uygulaması farklı hesap otomasyonu sürümleri kullanıyor. İkisini birlikte güncelleyin.",
+      "hostFeatureUnavailable": "Bu özelliği kullanmak için Cockpit Tools masaüstü uygulamasını güncelleyin.",
       "unauthorized": "Yerel hesap otomasyonu isteğinin kimliği doğrulanamadı.",
       "invalidAccountId": "Seçilen platformdan veya API hizmeti üye listesinden bir hesap kimliği girin.",
       "accountNotFound": "Hesap seçilen platformda bulunamadı.",
@@ -319,6 +329,7 @@
       "localProxyUnavailable": "Yerel “{{proxy}}” proxy’sine bağlanılamıyor. Proxy hizmetinin çalıştığını denetleyin.",
       "directConnection": "{{target}} bağlantısı başarısız oldu. Ağı denetleyip yeniden deneyin.",
       "directTimeout": "{{target}} bağlantısı zaman aşımına uğradı. Ağı denetleyip yeniden deneyin.",
+      "upstreamPayloadTooLarge": "Üst sunucu, boyutu ({{size}}) sınırı aştığı için isteği reddetti. Konuşma geçmişini kısaltın veya yeni bir konuşma başlatıp tekrar deneyin.",
       "recoveryExhaustedLargeRequest": "Bu büyük istek ({{size}}) için tekrarlanan upstream hataları veya zaman aşımları nedeniyle otomatik yeniden deneme durduruldu. Büyük sohbet geçmişi veya görseller yükleme ya da yanıt başlığı süresini aşmış olabilir; sohbeti sıkıştırın veya yeni bir sohbet başlatıp tekrar deneyin. Bu hata hesap kotasının tükendiği anlamına gelmez.",
       "proxyLargeRequestTimeout": "“{{proxy}}” proxy'si üzerinden {{target}} hedefine bu büyük isteği ({{size}}) gönderirken yanıt alınmadan zaman aşımı oluştu. Büyük geçmiş veya görseller proxy ya da upstream süresini aşmış olabilir; sohbeti sıkıştırın, yeni sohbet başlatın veya proxy'yi kontrol edin.",
       "directLargeRequestTimeout": "{{target}} hedefine bu büyük isteği ({{size}}) gönderirken yanıt alınmadan zaman aşımı oluştu. Büyük geçmiş veya görseller yükleme ya da upstream süresini aşmış olabilir; sohbeti sıkıştırın veya yeni bir sohbet başlatıp tekrar deneyin."
@@ -409,7 +420,8 @@
       "averageSpeed": "Ortalama çıkış hızı",
       "serviceUnavailable": "API hizmeti kullanılamıyor. Yeniden deneyin.",
       "tierAdjusted": "Standart olarak uyarlandı",
-      "averageCache": "Ortalama önbellek isabeti"
+      "averageCache": "Ortalama önbellek isabeti",
+      "ownerQuotaExhausted": "İlk hesabın kotası tükendi. Kotanın yenilenmesini bekleyin veya kotası olan bir hesapla yeni bir sohbet başlatın."
     },
     "apiKeyAccount": "API Key hesabı",
     "status": "Durum",
@@ -684,7 +696,9 @@
         "timeoutRetry": "Yetkilendirme bağlantısını yenile",
         "waiting": "Yetkilendirme bekleniyor...",
         "manualCallbackLabel": "Geri çağrı URL'sini manuel gir",
-        "manualCallbackPlaceholder": "Tam geri çağrı URL'sini yapıştırın, örn: http://localhost:1455/auth/callback?code=...&state=..."
+        "manualCallbackPlaceholder": "Tam geri çağrı URL'sini yapıştırın, örn: http://localhost:1455/auth/callback?code=...&state=...",
+        "devtoolsLogin": "WeChat geliştirici araçlarıyla giriş yap",
+        "devtoolsDesc": "CodeBuddy CN hesabını eklemek için QR kodunu WeChat ile tarayın ve oturum açmayı onaylayın."
       },
       "refreshAll": "Tümünü yenile",
       "refreshSuccess": "Yenilendi",
@@ -795,6 +809,24 @@
         "inProgress": "Bağlanıyor…",
         "success": "Codex'e bağlanıldı",
         "failed": "Codex'e bağlanılamadı: {{error}}"
+      },
+      "authorizationBrowser": {
+        "custom": "Özel tarayıcı…",
+        "programPath": "Tarayıcı programının yolu",
+        "chooseProgram": "Tarayıcı uygulamasını seç",
+        "invalidProgram": "Mevcut bir uygulama veya çalıştırılabilir dosya seçin.",
+        "pickerFailed": "Dosya seçici açılamadı.",
+        "choose": "Tarayıcı seç",
+        "open": "{{name}} ile aç",
+        "systemDefault": "Varsayılan tarayıcı",
+        "remember": "Bu hesap için hatırla",
+        "empty": "Desteklenen tarayıcı bulunamadı.",
+        "loadFailed": "Yüklü tarayıcılar alınamadı.",
+        "missing": "Seçili tarayıcı kullanılamıyor. Başka bir tarayıcı seçin.",
+        "saveFailed": "Tarayıcı seçimi kaydedilemedi.",
+        "invalidLink": "Geçerli bir HTTP veya HTTPS bağlantısı girin.",
+        "rememberPlatform": "Bu platform için hatırla",
+        "launchFailed": "Tarayıcı açılamadı. Tekrar deneyin."
       }
     },
     "sessionSharing": {
@@ -1280,7 +1312,8 @@
       "syncThreadsNeedTwo": "İş parçacıklarını eşitlemek için en az iki örnek gerekir",
       "launchPrepared": "Başlatma komutu hazır",
       "codexManagedStoreLaunchUnsafe": "Windows Store örnek dizinini güvenilir biçimde aktaramadığı için varsayılan hesabın açılması engellendi. Bu örneği CLI başlatma moduna geçirip yeniden deneyin. Ayrıntılar: {{detail}}",
-      "speedUpdated": "Hız güncellendi"
+      "speedUpdated": "Hız güncellendi",
+      "accountAppliesOnLaunch": "Hesap kaydedildi. Değişikliği uygulamak için bu örneği başlatın veya yeniden başlatın."
     },
     "accountLease": {
       "title": "Codex örneği başlatılıyor",
@@ -1397,6 +1430,21 @@
     }
   },
   "settings": {
+    "storageOverview": {
+      "title": "Depolama özeti",
+      "estimated": "Tahmini kullanım",
+      "available": "Boş disk alanı {{size}}",
+      "updated": "Tarama zamanı {{date}}",
+      "partial": "Tarama tamamlanmadı. Şu ana kadar ölçülen boyutlar gösteriliyor.",
+      "host": "Cockpit Tools verileri",
+      "worktrees": "Çalışma ağaçları",
+      "sessions": "Oturumlar",
+      "runtimes": "Çalışma ortamları",
+      "caches": "Önbellekler",
+      "other": "Diğer",
+      "deletedEstimate": "Tahmini silinen boyut {{size}}",
+      "freeSpaceChange": "Boş disk alanındaki değişim {{size}}"
+    },
     "instanceCleanup": {
       "title": "Örnek temizliği",
       "description": "Yönetilen örnek klasörlerini elle tarayın ve örnek yapılandırmaları veya çalışan işlemler tarafından başvurulmayan verileri silin. Hiçbir veri otomatik silinmez.",
@@ -1449,6 +1497,7 @@
       "autoRefresh": "Antigravity IDE kota otomatik yenileme",
       "codexAutoRefresh": "Codex kota otomatik yenileme",
       "autoRefreshDesc": "Arka plan güncelleme sıklığı",
+      "antigravityAutoRefreshDesc": "Kotayı seçilen aralıkta Google API’si üzerinden sorgular. Sorgulamayı durdurmak için otomatik yenilemeyi ve kota sıfırlanınca uyandırmayı kapatın. Kota göstergesi canlı eşitlenirken etkin hesap sorgulanmaz.",
       "codexAutoRefreshDesc": "Arka plan güncelleme sıklığı",
       "autoRefreshDisabled": "Devre Dışı",
       "autoRefreshCustom": "Özel...",
@@ -1659,6 +1708,8 @@
       "codexAutoSwitchAccountScope": "Codex otomatik hesap geçiş kapsamı",
       "codexAutoSwitchAccountScopeDesc": "Mevcut Codex otomatik geçiş durumu: {{status}}. Yalnızca bu kapsam içindeki hesaplar dikkate alınır.",
       "currentAccountRefreshRequiresAutoRefresh": "Mevcut hesap yenilemeyi yapılandırmak için önce \"Kota Otomatik Yenileme\" özelliğini etkinleştirin.",
+      "currentAccountRefreshManagedByQuotaCapsule": "Kota göstergesi canlı güncelliyor. Eşitleme durduğunda arka planda yenileme devam eder.",
+      "currentAccountRefreshQuotaCapsuleActiveDisabledFallback": "Canlı güncellemeler kota göstergesi üzerinden etkin. Yalnızca bağlantı kesildiğinde arka plan yedek yoklaması istiyorsanız \"Kota Otomatik Yenileme\"yi etkinleştirin.",
       "codebuddyCnAppPath": "CodeBuddy CN Uygulama Yolu",
       "codebuddyCnAppPathDesc": "Boş bırakırsanız varsayılan yol kullanılır",
       "codebuddyCnAppPathPlaceholder": "Varsayılan yol",
@@ -1703,7 +1754,7 @@
       "claudeAutoRefresh": "Claude kota otomatik yenileme",
       "claudeAutoRefreshDesc": "Claude hesaplarının kota önbelleğini arka planda otomatik yeniler.",
       "claudeShareCodeSessionsOnSwitch": "Hesap değiştirirken Code oturumlarını eşitle",
-      "claudeShareCodeSessionsOnSwitchDesc": "macOS’te varsayılan Claude Desktop profili değiştirildiğinde Code oturum listesi yerel hesaplar arasında paylaşılır.",
+      "claudeShareCodeSessionsOnSwitchDesc": "macOS ve Windows’ta varsayılan Claude Desktop profili değiştirildiğinde Code oturum listesi yerel hesaplar arasında paylaşılır.",
       "claudeAppPath": "Claude Desktop başlatma hedefi",
       "claudeAppPathDesc": "Varsayılan profil Microsoft Store hedefi kullanabilir; çoklu örnekler gerçek Claude.exe ister.",
       "tokenKeeper": "Auth canlı tutma",
@@ -2141,6 +2192,35 @@
       "skinName": "Tema adı",
       "manageSkin": "Temayı yönet: {{name}}",
       "deleteSkinConfirm": "“{{name}}” silinsin mi? Etkin tema silinirse varsayılan arka plan geri yüklenir."
+    },
+    "commandLine": {
+      "title": "Komut satırı araçları",
+      "description": "Hesapları ve kotaları sorgulamak ve hesap değiştirmek için cockpit-cli kullanın.",
+      "notInstalled": "Komut kurulu değil",
+      "notBundled": "Bu derlemede CLI yok",
+      "onPath": "PATH üzerinde kullanılabilir",
+      "offPath": "Kurulu, PATH dışında",
+      "pathUnknown": "PATH durumu bilinmiyor",
+      "hostReady": "Masaüstü bağlantısı hazır",
+      "hostUnavailable": "Masaüstü bağlantısı kullanılamıyor",
+      "update": "Komutu güncelle",
+      "install": "Komutu kur",
+      "addToPath": "PATH’e ekle",
+      "verify": "Masaüstü uygulaması bağlantısını doğrulamak için bu komutu terminalde çalıştırın.",
+      "error": "Komut satırı araçları: {{error}}",
+      "shadowed": "Başka bir cockpit-cli öncelikli: {{path}}",
+      "aiSetup": "YZ istemcisi bağla",
+      "copySetupPrompt": "Kurulumu kopyala",
+      "mcpTitle": "Yerel MCP",
+      "skillTitle": "Beceri",
+      "copyMcpPrompt": "MCP kurulum istemini kopyala",
+      "copySkillPrompt": "Beceri kurulum istemini kopyala",
+      "mcpPrompt": "Aşağıdaki cockpit-tools sunucusunu geçerli yapay zekâ istemcisinin kullandığı biçimde mevcut MCP yapılandırmasına ekle. Diğer sunucuları koru ve bağlantıyı check_connection ile doğrula.",
+      "skillPrompt": "Aşağıdaki komutu çalıştır, çıktıyı geçerli yapay zekâ istemcisinin beceri dizininde cockpit-local/SKILL.md olarak kaydet ve istemcinin beceriyi tanıdığını doğrula.",
+      "copyCodexMcp": "Codex ayarını kopyala",
+      "copyJsonMcp": "MCP JSON’u kopyala",
+      "exportSkill": "Beceriyi dışa aktar",
+      "skillExported": "Beceri dışa aktarıldı"
     }
   },
   "appPath": {
@@ -2180,6 +2260,66 @@
     }
   },
   "accounts": {
+    "agyQuota": {
+      "regionIneligible": "Bölge uygun değil",
+      "regionExplanation": "Antigravity bulunduğunuz konumda henüz kullanılamadığı için bu hesap uygun değil.",
+      "cliRequired": "CLI yüklü değil",
+      "cliOutdated": "CLI güncel değil",
+      "authRequired": "CLI oturumu gerekli",
+      "subscriptionRequired": "Etkin abonelik gerekli",
+      "identityMismatch": "CLI hesabı eşleşmiyor",
+      "cliIo": "CLI çalıştırılamadı",
+      "cliTimeout": "CLI zaman aşımına uğradı",
+      "invalidResponse": "Geçersiz CLI yanıtı",
+      "cliFailed": "agy sorgusu başarısız",
+      "details": "Ayrıntılar",
+      "exitCode": "Çıkış kodu {{code}}",
+      "originalError": "Özgün hata",
+      "legacyQuotaShown": "Eski API’nin kotası gösteriliyor.",
+      "legacyFailed": "Eski API hatası",
+      "legacyEmpty": "Eski API kota döndürmedi.",
+      "legacySource": "Eski API",
+      "install": {
+        "bannerMissingTitle": "Resmi kota sorgusu için Antigravity CLI (agy) kurulumu önerilir",
+        "bannerOutdatedTitle": "agy v{{current}} sürümü eski (v{{minimum}}+ gerekli)",
+        "bannerDesc": "Resmi agy bölge uygunluğunu, abonelik durumunu ve paylaşımlı kota pencerelerini doğru gösterir; kurulu değilse eski API kullanılır.",
+        "installAction": "agy Kur",
+        "upgradeAction": "agy Güncelle",
+        "configureAction": "Yolu Ayarla",
+        "setupFromErrorAction": "agy kur / yapılandır",
+        "dismissAction": "Gizle",
+        "installingShort": "Kuruluyor...",
+        "modalTitle": "Antigravity CLI (agy) Kurulumu ve Ayarları",
+        "statusLabel": "Mevcut durum",
+        "statusReady": "Hazır (v{{version}})",
+        "statusOutdated": "Eski sürüm (v{{version}})",
+        "minimumVersionLabel": "En düşük sürüm",
+        "currentPathLabel": "Etkin yol",
+        "defaultPathLabel": "Varsayılan kurulum yolu",
+        "autoSectionTitle": "Resmi kaynaktan tek tıkla kur",
+        "autoSectionDesc": "Google resmi güncelleme kanalından sisteminize uygun agy paketini indirir, SHA-512 özetini ve sürümünü doğrulayıp uyumlu sürümleri tekrar indirmeden atomik olarak kurar.",
+        "manualSectionTitle": "Mevcut yerel dosyayı kullan",
+        "manualSectionDesc": "agy başka bir klasörde kuruluysa buradan seçin veya tarayın (Genel ve Hızlı Ayarlar ile eşzamanlıdır).",
+        "recheckAction": "Yeniden kontrol et",
+        "refreshQuotaNow": "Tüm kotaları şimdi yenile",
+        "phaseChecking": "Resmi sürüm listesi kontrol ediliyor...",
+        "phaseDownloading": "Resmi paket indiriliyor...",
+        "phaseDownloadingVersion": "agy v{{version}} indiriliyor...",
+        "phaseVerifying": "SHA-512 bütünlüğü doğrulanıyor...",
+        "phaseInstalling": "Çalıştırılabilir dosya doğrulanıp kuruluyor...",
+        "errors": {
+          "busy": "Başka bir agy kurulumu zaten devam ediyor. Lütfen biraz sonra tekrar deneyin.",
+          "timeout": "Bağlantı veya indirme zaman aşımına uğradı. Ağ veya proxy ayarlarınızı kontrol edin.",
+          "network": "Resmi güncelleme sunucusuna ulaşılamadı. Proxy ayarlarını kontrol edin veya terminalden kurun.",
+          "checksum": "SHA-512 doğrulaması başarısız oldu. Kurulum iptal edildi ve geçici dosyalar silindi.",
+          "permission": "Kurulum klasörüne yazma izni yok. İzinleri kontrol edin veya özel yol belirtin.",
+          "unsupportedPlatform": "Bu işletim sistemi/mimari için yerleşik kurulum desteklenmiyor. Resmi kılavuzu izleyin.",
+          "invalidPackage": "Resmi bildirim veya arşiv doğrulanamadı. Daha sonra tekrar deneyin.",
+          "verifyFailed": "İndirilen agy bu sistemde başlatılamadı. Mevcut dosyalar korundu.",
+          "generic": "agy kurulumu başarısız: {{error}}"
+        }
+      }
+    },
     "recycleBinDescription": "Silinen hesaplar yerel olarak saklanır ve geri yüklenebilir veya dışa aktarılabilir. Geri yükleme, etkin hesabı değiştirmez veya istemciyi otomatik olarak başlatmaz.",
     "autoSwitch": {
       "notificationTitle": "Antigravity hesabı otomatik değiştirildi",
@@ -2376,6 +2516,7 @@
       "success": "OAuth yetkilendirildi",
       "failed": "OAuth yetkilendirmesi başarısız: {{error}}",
       "hint": "Google OAuth işlemini tarayıcınızda tamamlamanızı öneririz.",
+      "pendingEmailPlaceholder": "Google hesap e-postasını girin",
       "start": "OAuth yetkilendirmesini başlat",
       "continue": "Yetkilendirdim, devam et",
       "linkLabel": "Yetkilendirme bağlantısı",
@@ -2522,6 +2663,10 @@
       "claudeAndGptModels": "Claude ve GPT modelleri",
       "weeklyLimit": "Haftalık sınır",
       "fiveHourLimit": "5 sa. sınır"
+    },
+    "desktopInstanceUsage": {
+      "mainConflict": "Ana Antigravity örneği bu hesabı kullanıyor. İkincil örnek için başka bir hesap seçin.",
+      "namedConflict": "Çalışan bir ikincil Antigravity örneği bu hesabı kullanıyor. Ana örnek için başka bir hesap seçin."
     }
   },
   "overview": {
@@ -2625,6 +2770,7 @@
     "refreshFailed": "Yenileme başarısız"
   },
   "wakeup": {
+    "networkNotice": "Uyandırma görevi veya test çalıştırmak Google modellerine istek gönderir. Bu, ek doğrulamaya ya da geçici hesap kısıtlamalarına yol açabilir.",
     "failureAlert": {
       "title": "Uyandırma görevi başarısız"
     },
@@ -2677,6 +2823,7 @@
     "historyPromptLabel": "İstem: {{prompt}}",
     "errorUi": {
       "acpCliUnavailable": "ACP için Antigravity CLI’ı yükleyin veya güncelleyin.",
+      "acpProbeTimeout": "Antigravity CLI için ACP desteği denetimi zaman aşımına uğradı. Daha sonra tekrar deneyin.",
       "acpAuthRequired": "Bu Antigravity hesabını ACP için yeniden yetkilendirin.",
       "acpTimeout": "ACP uyandırma isteği zaman aşımına uğradı.",
       "acpInteractive": "ACP, uyandırma sırasında araç veya kullanıcı girdisi istedi.",
@@ -3369,8 +3516,7 @@
         "normal": "Normal Mod",
         "incognito": "Gizli Mod",
         "unavailable": "Gizli modu destekleyen tarayıcı bulunamadı.",
-        "sessionInvalid": "Oturum açma bağlantısının süresi doldu. Yenileyip tekrar deneyin.",
-        "launchFailed": "Tarayıcı açılamadı. Tekrar deneyin."
+        "sessionInvalid": "Oturum açma bağlantısının süresi doldu. Yenileyip tekrar deneyin."
       }
     },
     "token": {
@@ -6655,7 +6801,7 @@
         "route_direct": "Zorunlu doğrudan bağlantı",
         "route_env": "İstemcinin .env dosyası",
         "route_environment": "Devralınan ortam",
-        "route_system": "Windows vekili",
+        "route_system": "Sistem proxy’si",
         "route_network": "Varsayılan ağ rotası",
         "route_unknown": "Henüz belirlenmedi",
         "progressCountries": "Beklenen: {{expected}} · Algılanan: {{actual}}",
@@ -6667,7 +6813,7 @@
         "source_saved": "Bu hesap için kaydedildi",
         "source_env": "İstemci .env dosyası",
         "source_environment": "Devralınan değişkenler",
-        "source_system": "Windows sistem vekili",
+        "source_system": "Sistem proxy’si",
         "source_none": "Açık bir vekil algılanmadı",
         "source_unknown": "Algılanamadı",
         "hint": "Yalnızca HTTP_PROXY, HTTPS_PROXY, ALL_PROXY ve NO_PROXY. Cockpit üzerinden istemci ayarlarıyla bir sonraki başlatmada uygulanır; diğer .env girdileri korunur.",
@@ -7004,6 +7150,7 @@
       "noCredit": "Kullanılabilir sıfırlama yok",
       "pending": "Doğrulama bekleniyor",
       "unconfirmed": "Sonuç doğrulanmadı",
+      "rejected": "İstek reddedildi; kart kullanılmadı",
       "manual": "Manuel kullanım",
       "expiry": "Otomatik · son kullanım",
       "weekly": "Otomatik · haftalık kota",
@@ -7227,7 +7374,12 @@
       "scopeAnyGroup": "Herhangi bir model grubu",
       "scopeSelectedGroups": "Seçili model grupları",
       "selectedGroups": "Seçili gruplar",
-      "selectedGroupsEmpty": "Kullanılabilir model grubu yok"
+      "selectedGroupsEmpty": "Kullanılabilir model grubu yok",
+      "claudeFamily": "Claude model kotasını izle",
+      "antigravityFamily": "Antigravity model kotasını izle (Gemini / Carbon)",
+      "familyThreshold": "Ayrı eşik (%)",
+      "familyThresholdInherit": "Mevcut eşikleri kullan",
+      "familyThresholdHint": "Yukarıdaki ortak eşikleri ve 5 saatlik / haftalık eşikleri kullanmak için boş bırakın. Ayrı bir eşik, bu ailedeki tüm kota dönemlerine uygulanır. Devre dışı bırakılan aileler tetikleme, aday denetimi ve sıralamaya dahil edilmez; krediler bağımsız olarak denetlenmeye devam eder."
     },
     "quotaAlert": {
       "title": "Kota Uyarısı",
@@ -8279,7 +8431,26 @@
     },
     "syncFailed": "Senkronizasyon başarısız: {{error}}",
     "syncSuccess": "{{count}} hesap WorkBuddy ile senkronize edildi",
-    "syncToWorkbuddy": "WorkBuddy ile Senkronize Et"
+    "syncToWorkbuddy": "WorkBuddy ile Senkronize Et",
+    "injectToEditors": "Oturum durumunu enjekte et",
+    "injectConfirm": "Bu, geçerli hesabın oturum durumunu hedefe yazar. Devam edilsin mi?",
+    "injectConfirmCli": "Devam etmeden önce çalışan CodeBuddy CLI oturumlarını kapatın. Seçilen hesabın oturumu bu cihaza kaydedilecek ve cbc bir sonraki açılışta bu hesabı kullanacak. Devam edilsin mi?",
+    "injectHint": "Geçerli hesabın oturum durumunu hedefe (VS Code eklentisi / JetBrains IDE / CLI) yazar, çalışan programı kapatmaz. Mevcut örnek eski hesabı kullanmaya devam eder; yeni hesabın geçerli olması için yeniden başlatın (VS Code: 24 saat içinde; cbc: kapatıp yeniden başlatın).",
+    "injectToVSCodeExt": "VS Code eklentisine enjekte et",
+    "injectToJetBrains": "JetBrains IDE'ye enjekte et",
+    "injectToCli": "CLI'ye (cbc) enjekte et",
+    "injectResult": {
+      "vscodeExt": "{{account}} (VS Code CodeBuddy eklentisi) icin oturum durumu yazildi. {{hint}}.",
+      "jetbrains": "{{account}} (JetBrains IDE) icin oturum durumu yazildi. {{hint}}.",
+      "cli": "{{account}} için oturum durumu yazıldı (CodeBuddy CLI). {{hint}}.",
+      "unknown": "{{account}} icin oturum durumu yazildi. {{hint}}."
+    },
+    "injectReloadHint": {
+      "restartVscode24h": "Etkin olmasi icin VS Code'u yeniden baslatin, 24 saat icinde",
+      "restartIde": "Etkin olmasi icin IDE'yi yeniden baslatin",
+      "restartCli": "Yeni başlatılan cbc hemen uygular; çalışan bir cbc yeniden başlatılmalıdır, aksi halde token yenilemesi bu enjeksiyonu üzerine yazar",
+      "unknown": "Etkin olmasi icin duzenleyiciyi yeniden baslatin"
+    }
   },
   "workbuddyAi": {
     "search": "WorkBuddy AI hesaplarını ara",
@@ -8305,6 +8476,10 @@
   "workbuddy": {
     "errors": {
       "nodeAppPath": "Bu yol Node çalışma ortamını ({{path}}) gösteriyor. WorkBuddy.exe dosyasını seçin.",
+      "keyBindingUnavailable": "Yüklü WorkBuddy sürümü şifreleme anahtarının arka planda okunmasını desteklemiyor. WorkBuddy’yi 5.12.0 veya daha yeni bir sürüme yükseltip tekrar deneyin.",
+      "keyPreparing": "WorkBuddy şifreleme anahtarı hazırlanıyor. Biraz sonra tekrar deneyin.",
+      "keyReadTimedOut": "WorkBuddy şifreleme anahtarı okunurken zaman aşımı oluştu. Tekrar deneyin.",
+      "keyWorkerFailed": "WorkBuddy şifreleme anahtarı okunmaya başlanamadı. Tekrar deneyin.",
       "keyProcessFailed": "Resmî WorkBuddy anahtarı okunamadığı için oturum açma bilgileri korundu. Ayarlardan istemci yolunu ({{path}}) doğrulayın, ardından güncellemeleri kontrol edin."
     },
     "desktopEdition": "WorkBuddy (Çin sürümü)",
@@ -9957,6 +10132,30 @@
     "saved": "Kaydedildi. Yeni isteklerde uygulanır."
   },
   "antigravityTokenUsage": {
+    "activity": {
+      "previous": "Önceki sayfa",
+      "next": "Sonraki sayfa",
+      "title": "Dakikalık kullanım",
+      "count": "{{formatted}} kayıt",
+      "description": "Satırlar istekleri dakika, konuşma, model ve sağlayıcıya göre gruplar. Tek tek istekleri görmek için konuşmayı açın.",
+      "time": "Zaman",
+      "source": "Örnek / kaynak",
+      "allSources": "Tüm kaynaklar",
+      "main": "Ana masaüstü örneği",
+      "secondary": "İkincil masaüstü örneği {{number}}",
+      "modelProvider": "Model / sağlayıcı",
+      "newInput": "Önbelleksiz Giriş",
+      "cacheRead": "Önbellek Okuma",
+      "cacheWrite": "Önbellek Yazma",
+      "cacheHit": "Önbellek isabeti",
+      "cacheFormula": "Bildirilen belirteçlere göre önbellek okuma ÷ (önbelleksiz girdi + önbellek yazma + önbellek okuma).",
+      "estimated": "Tahmini belirteçler",
+      "loading": "Kullanım yükleniyor…",
+      "empty": "Seçili filtreler için kullanım bulunamadı.",
+      "page": "Sayfa {{page}} / {{total}}",
+      "hourly": "Saatlik kullanım",
+      "unknownTime": "Zaman kaydedilmedi"
+    },
     "context": {
       "requestContext": "İstek bağlamı",
       "coverage": "{{reported}} ölçülen · {{estimated}} tahmini · {{missing}} veri yok",
@@ -10016,7 +10215,10 @@
       "label": "Veri Klasörü:",
       "customBadge": "Özel",
       "choose": "Klasör Değiştir",
-      "reset": "Varsayılana Dön"
+      "reset": "Varsayılana Dön",
+      "instanceDirs": "Dahil edilen ikincil veri klasörü sayısı: {{count}}",
+      "instanceDirs_one": "Dahil edilen ikincil veri klasörü sayısı: {{count}}",
+      "instanceDirs_other": "Dahil edilen ikincil veri klasörü sayısı: {{count}}"
     },
     "actions": {
       "refresh": "Yenile",
@@ -10415,11 +10617,60 @@
     }
   },
   "antigravity": {
+    "ssh": {
+      "description": "Antigravity hesabı değiştirilirken hesabı seçili ve bağlı SSH ana makinelerine eşitle.",
+      "configured": "Yapılandırılan ana makine: {{count}}",
+      "modalHint": "Antigravity hesabı değiştirildiğinde eşitlenecek SSH ana makinelerini seçin.",
+      "hosts": "SSH ana makineleri",
+      "selected": "Seçilen: {{count}}",
+      "noHosts": "Bağlı Antigravity SSH ana makinesi bulunamadı.",
+      "offlineHint": "Bağlantısı kesilen ana makinelerin ayarları korunur. Yeniden bağlandıktan sonraki hesap değişiminde eşitlenebilirler.",
+      "confirmAgain": "Yeniden onayla",
+      "limit": "En fazla {{count}} ana makine seçebilirsiniz.",
+      "loadFailed": "SSH eşitleme ayarları yüklenemedi.",
+      "discoveryFailed": "SSH bağlantıları denetlenemedi. Listeyi yenileyip tekrar deneyin.",
+      "saveFailed": "SSH eşitleme ayarları kaydedilemedi.",
+      "stale": "Ayarlar değişti. Bu pencereyi yeniden açın.",
+      "targetChanged": "Seçili ana makine doğrulanamadı. Listeyi yenileyip kimliğini onaylayın.",
+      "synced": "Eşitlenen SSH ana makinesi: {{count}}",
+      "restartHint": "Seçili her ana makinede Antigravity hizmeti yeniden başlatılır. Çalışan ajanlar ve terminaller kesintiye uğrayabilir.",
+      "failed": "SSH hesap değişikliği doğrulanamadı. Yeniden denemeden önce SSH penceresini kontrol edin.",
+      "status": {
+        "offline": "Bağlantı yok",
+        "changed": "Ana makine kimliği değişti",
+        "unverified": "Ana makine kimliği doğrulanamadı"
+      },
+      "outcome": {
+        "reconnect": "{{host}} kimlik bilgileri güncellendi. SSH penceresinden yeniden bağlanın.",
+        "unverified": "{{host}} kimlik bilgileri güncellendi. SSH penceresinden hesabı kontrol edin.",
+        "manualSignIn": "{{host}} SSH penceresinde seçili Google hesabıyla oturum açın.",
+        "incompatible": "{{host}} üzerindeki Antigravity hizmetinin otomatik hesap değiştirmeyi desteklediği doğrulanamadı.",
+        "busy": "{{host}} üzerindeki Antigravity hizmeti meşgul. Biraz sonra tekrar deneyin.",
+        "unavailable": "{{host}} ile etkin bağlantı doğrulanamadı. SSH penceresini kontrol edip tekrar deneyin.",
+        "failed": "{{host}} üzerinde hesap değişikliği doğrulanamadı. Yeniden denemeden önce SSH penceresini kontrol edin.",
+        "offline": "{{host}} bağlı olmadığı için atlandı.",
+        "identityChanged": "{{host}} kimliği değişti veya doğrulanamadı. SSH eşitleme ayarlarında yeniden onaylayın.",
+        "interrupted": "{{host}} ile eşitleme kesintiye uğradı. İlgili SSH penceresini kontrol edin.",
+        "cancelled": "{{host}} ile eşitleme iptal edildi."
+      }
+    },
     "proxy": {
       "followHint": "Ayarlar'daki global proxy'yi kullanır; devre dışıysa varsayılan ağı kullanır.",
       "independentHint": "Yalnızca bu hesap için geçerlidir ve global proxy'ye göre önceliklidir.",
       "quotaHint": "Kaydettikten sonra bir sonraki kota yenilemesi bu proxy üzerinden yapılır.",
-      "invalidUrl": "Desteklenmeyen proxy URL'si. Yalnızca http, https, socks5 ve socks5h desteklenir.",
+      "sourceLabel": "Çıkış türü",
+      "sourceResource": "Kaynak düğümü",
+      "sourceDirect": "Doğrudan adres",
+      "directHint": "HTTP, HTTPS, SOCKS5 ve SOCKS5H desteklenir; kullanıcı adı ve parola isteğe bağlıdır. Kimlik bilgileri şifrelenir ve hesap listesinde gösterilmez.",
+      "directAuthSaved": "Kimlik bilgileri kayıtlı. Korumak için kullanıcı adı ve parolayı boş bırakın.",
+      "directAuthRequired": "Parola girildiğinde kullanıcı adı da gereklidir.",
+      "entryUnavailable": "Yerel proxy girişi başlatılamadı; önceki ayar korundu. Daha sonra tekrar deneyin veya Cockpit’i yeniden başlatın.",
+      "showPassword": "Parolayı göster",
+      "hidePassword": "Parolayı gizle",
+      "authBadge": "Kimlik doğrulamalı",
+      "legacyNotice": "Bu hesap hâlâ yalnızca ortam değişkenlerini okuyan CLI'lar için geçerli eski bir proxy URL'si kullanıyor.",
+      "legacyMigrate": "Doğrudan adres kullan",
+      "invalidUrl": "Geçersiz proxy adresi. Yalnızca http, https, socks5 ve socks5h desteklenir; ana bilgisayar ve port gereklidir.",
       "restartHint": "İlk bağlamadan, bağlantıyı temizledikten veya hesap değiştirdikten sonra Antigravity’yi yeniden başlatın. Proxy hataları doğrudan bağlantıya geçmez.",
       "hostHint": "Cockpit’i çalışır durumda tutun. Cockpit’i yeniden başlattıktan sonra proxy girişini geri yüklemek için istemciyi Cockpit üzerinden tekrar başlatın."
     }

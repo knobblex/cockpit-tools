@@ -36,9 +36,27 @@ pub async fn codex_local_access_get_state() -> Result<CodexLocalAccessState, Str
     codex_local_access::get_local_access_state().await
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CodexModelDataRefreshReport {
+    #[serde(flatten)]
+    catalog: crate::modules::codex_model_catalog::RefreshReport,
+    workbuddy_error: Option<String>,
+}
+
 #[tauri::command]
-pub async fn codex_local_access_refresh_model_data() -> crate::modules::codex_model_catalog::RefreshReport {
-    crate::modules::codex_model_catalog::refresh().await
+pub async fn codex_local_access_refresh_model_data() -> CodexModelDataRefreshReport {
+    let (catalog, workbuddy) = tokio::join!(
+        crate::modules::codex_model_catalog::refresh(),
+        crate::modules::codex_workbuddy_models::refresh_all(),
+    );
+    // Model reads reload provider accounts. Emit an invalidation, not a gateway
+    // rebuild: refreshing the directory must not interrupt in-flight requests.
+    codex_local_access::emit_local_access_state_updated();
+    CodexModelDataRefreshReport {
+        catalog,
+        workbuddy_error: workbuddy.err(),
+    }
 }
 
 #[tauri::command]
@@ -132,7 +150,6 @@ pub async fn codex_local_access_save_accounts(
     image_generation_account_policies: Option<
         HashMap<String, CodexLocalAccessImageGenerationPolicy>,
     >,
-    official_account_bindings: Option<HashMap<String, String>>,
     session_identity_mapping_enabled: Option<bool>,
 ) -> Result<CodexLocalAccessState, String> {
     codex_local_access::save_local_access_accounts_with_official_bindings(
@@ -143,7 +160,7 @@ pub async fn codex_local_access_save_accounts(
         session_affinity,
         session_affinity_ttl_ms,
         image_generation_account_policies,
-        official_account_bindings,
+        Some(HashMap::new()),
         session_identity_mapping_enabled,
     )
     .await

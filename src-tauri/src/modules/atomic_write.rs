@@ -21,6 +21,16 @@ fn path_write_lock(path: &Path) -> Result<Arc<Mutex<()>>, String> {
         .clone())
 }
 
+/// Hold a file stable while validating it and committing a change to another file.
+pub(crate) fn with_path_write_lock<T>(
+    path: &Path,
+    action: impl FnOnce() -> Result<T, String>,
+) -> Result<T, String> {
+    let lock = path_write_lock(path)?;
+    let _guard = lock.lock().map_err(|_| "文件写入锁已损坏".to_string())?;
+    action()
+}
+
 fn format_io_error(action: &str, path: &Path, err: &std::io::Error) -> String {
     if let Some(error) = crate::modules::windows_operation::format_permission_io_error(
         "write_file",
@@ -389,6 +399,75 @@ where
     F: FnOnce() -> Result<String, String>,
 {
     write_string_atomic_if_hash_matches_internal(path, expected_hash, true, build_content)
+}
+
+/// 仅当磁盘上的当前内容与 `expected_hash` 一致时才原子替换凭据文件，且不创建明文 `.bak`。
+///
+/// 与 `write_string_atomic_if_hash_matches` 的差别只在备份策略：登录态文件是纯凭据，
+/// 不该在磁盘上多留一份明文副本。签名保持一致，因为 `codebuddy_inject.rs` 会被
+/// core 与本 crate 各编译一次。
+pub fn write_secret_string_atomic_if_hash_matches<F>(
+    path: &Path,
+    expected_hash: [u8; 32],
+    build_content: F,
+) -> Result<bool, String>
+where
+    F: FnOnce() -> Result<String, String>,
+{
+    let lock = path_write_lock(path)?;
+    let _guard = lock.lock().map_err(|_| "文件写入锁已损坏".to_string())?;
+    let content = build_content()?;
+    let parent = path.parent().ok_or("无法定位目标目录")?;
+    fs::create_dir_all(parent).map_err(|e| format_io_error("创建目录", parent, &e))?;
+    let temp = build_temp_file_path(parent, path, "secret-compare");
+    let result = (|| {
+        write_secret_temp_file(&temp, &content)?;
+        let current = match fs::read(path) {
+            Ok(current) => current,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(format_io_error("读取待替换文件", path, &error)),
+        };
+        if <[u8; 32]>::from(Sha256::digest(current)) != expected_hash {
+            return Ok(false);
+        }
+        fs::rename(&temp, path).map_err(|error| format_io_error("替换私有文件", path, &error))?;
+        Ok(true)
+    })();
+    if !matches!(result, Ok(true)) {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
+/// 仅当目标文件仍不存在时原子落盘凭据，返回是否真的创建了。
+///
+/// 用 `hard_link` 把临时文件挂到目标路径：目标已存在时链接会失败（AlreadyExists），
+/// 所以「不存在才写」是原子的。普通 rename 会静默覆盖别人刚写下的文件——注入登录态时
+/// 那可能是用户刚刚在客户端里完成的登录。
+pub fn write_secret_string_atomic_if_absent(path: &Path, content: &str) -> Result<bool, String> {
+    let lock = path_write_lock(path)?;
+    let _guard = lock.lock().map_err(|_| "文件写入锁已损坏".to_string())?;
+    let parent = path.parent().ok_or("无法定位目标目录")?;
+    fs::create_dir_all(parent).map_err(|e| format_io_error("创建目录", parent, &e))?;
+    let temp_path = build_temp_file_path(parent, path, "secret-absent");
+    if let Err(err) = write_secret_temp_file(&temp_path, content) {
+        let _ = fs::remove_file(&temp_path);
+        return Err(err);
+    }
+    match fs::hard_link(&temp_path, path) {
+        Ok(()) => {
+            let _ = fs::remove_file(&temp_path);
+            Ok(true)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let _ = fs::remove_file(&temp_path);
+            Ok(false)
+        }
+        Err(error) => {
+            let _ = fs::remove_file(&temp_path);
+            Err(format_io_error("创建文件", path, &error))
+        }
+    }
 }
 
 /// Restore an already validated snapshot without replacing the recovery backup

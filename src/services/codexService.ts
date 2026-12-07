@@ -635,6 +635,10 @@ export async function startCodexOAuthLogin(
   });
 }
 
+export function openCodexOAuthBrowser(loginId: string, browserId: string): Promise<void> {
+  return invoke('codex_oauth_open_browser', { loginId, browserId });
+}
+
 /** 官方 Codex device-auth 流程：返回设备码并在后端轮询授权结果 */
 export async function startCodexDeviceAuth(): Promise<CodexDeviceAuthStartResponse> {
   return await invoke('codex_oauth_device_auth_start');

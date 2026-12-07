@@ -23,7 +23,6 @@ import { isVerboseCodexQuotaErrorMessage, summarizeCodexQuotaErrorMessage } from
 import { getCodexAccountRefreshFeedback, type CodexAccountRefreshMessage } from "../utils/codexQuotaRefreshFeedback";
 import { CodexQuotaMiniRows } from "../components/codex/CodexQuotaMiniRows";
 import { CodexAccountProxyButton } from "../components/codex/CodexAccountProxyButton";
-import { CodexAccountOfficialBadge } from "../components/codex/CodexOfficialBadge";
 import { CodexServiceEmptyMembers } from "../components/codex/CodexServiceEmptyMembers";
 import { chatGptPlanSourceMemberIds } from "../utils/chatgptPlanOverview";
 import { apiServiceProxyAccount } from "../services/codexProxyTargetService";
@@ -446,6 +445,7 @@ export function useCodexAccountsRenderers(context: Pick<ReturnType<typeof useCod
       writeCodexCustomSortActive(true);
     },
   });
+
   const renderCompactRows = (
       items: typeof filteredAccounts,
       groupKey?: string,
@@ -513,7 +513,6 @@ export function useCodexAccountsRenderers(context: Pick<ReturnType<typeof useCod
               )}
               <CodexDeviceRestrictionBadge accountId={account.id} />
             </div>
-            <CodexAccountOfficialBadge account={account} grants={planOverview.accounts} memberIds={localAccessAccountIdSet} />
             <AccountLastUsed accountId={account.id} lastSwitchedAt={account.last_switched_at} createdAt={account.created_at} formatDate={formatDate} />
             <div className="codex-compact-quotas">
               {codexWorkbuddySourceId(account) ? renderWorkbuddyCredits(account, true) : isApiKeyAccount ? (
@@ -851,7 +850,6 @@ export function useCodexAccountsRenderers(context: Pick<ReturnType<typeof useCod
                       <Link2 size={11} />
                     )}
                     {t("codex.localAccess.removeAction", "移除 API 服务")}
-                    <CodexAccountOfficialBadge account={account} grants={planOverview.accounts} memberIds={localAccessAccountIdSet} />
                   </button>
                 )}
                 {!isInLocalAccess && canAddToLocalAccess && (
@@ -864,7 +862,6 @@ export function useCodexAccountsRenderers(context: Pick<ReturnType<typeof useCod
                   >
                     <Link2 size={11} />
                     {t("codex.localAccess.entryAction", "添加至 API 服务")}
-                    <CodexAccountOfficialBadge account={account} grants={planOverview.accounts} memberIds={localAccessAccountIdSet} />
                   </button>
                 )}
                 {!isApiKeyAccount && renderAccountNoteButton(account)}
@@ -951,6 +948,10 @@ export function useCodexAccountsRenderers(context: Pick<ReturnType<typeof useCod
                       hasQuotaError &&
                       renderQuotaErrorInline({
                         accountName: presentation.displayName,
+                        accountContext: {
+                          id: account.id,
+                          timestamp: isRefreshTokenNotice ? account.token_updated_at : account.quota_error?.timestamp,
+                        },
                         displayText: accountIssueDisplayText,
                         rawMessage: accountIssueMeta.rawMessage,
                         isVerbose: accountIssueMeta.isVerbose,
@@ -2058,10 +2059,8 @@ export function useCodexAccountsRenderers(context: Pick<ReturnType<typeof useCod
                           <Link2 size={11} />
                         )}
                         {t("codex.localAccess.removeAction", "移除 API 服务")}
-                    <CodexAccountOfficialBadge account={account} grants={planOverview.accounts} memberIds={localAccessAccountIdSet} />
                       </button>
                     )}
-                    {!isInLocalAccess && <CodexAccountOfficialBadge account={account} grants={planOverview.accounts} memberIds={localAccessAccountIdSet} />}
                     {!isApiKeyAccount && renderAccountNoteButton(account)}
                     {resetCreditControls}
                     <CodexAccountProxyButton account={account} />
@@ -2218,6 +2217,10 @@ export function useCodexAccountsRenderers(context: Pick<ReturnType<typeof useCod
                     hasQuotaError &&
                     renderQuotaErrorInline({
                       accountName: presentation.displayName,
+                      accountContext: {
+                        id: account.id,
+                        timestamp: isRefreshTokenNotice ? account.token_updated_at : account.quota_error?.timestamp,
+                      },
                       displayText: accountIssueDisplayText,
                       rawMessage: accountIssueMeta.rawMessage,
                       isVerbose: accountIssueMeta.isVerbose,

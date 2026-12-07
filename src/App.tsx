@@ -4,7 +4,6 @@ import { useWorkbuddyAiAccountStore } from './stores/useWorkbuddyAiAccountStore'
 import { useZcodeAccountStore } from './stores/useZcodeAccountStore';
 import { useT3codeAccountStore } from './stores/useT3codeAccountStore';
 import { hydrateDurableUiSettings } from './utils/durableUiSettings';
-import { CodexAccountServiceHost } from './components/codex/CodexAccountServiceHost';
 import { AppBackground } from './components/AppBackground';
 import { LinuxWindowTitlebar } from './components/layout/LinuxWindowTitlebar';
 import { CodexPathRecoveryDialog } from './components/codex/CodexPathRecoveryDialog';
@@ -3428,6 +3427,9 @@ function MainApp() {
     if (payload?.platformId === 'antigravity' && payload.reason === 'wakeup-quota-refresh') {
       void useAccountStore.getState().fetchAccounts({ background: true });
     }
+    if (payload?.platformId === 'codex' && payload.reason === 'model-catalog-refresh') {
+      void useCodexAccountStore.getState().fetchAccounts();
+    }
   }), []);
 
   useEffect(() => subscribeTauriEvent<AccountSyncEventPayload>(CURRENT_ACCOUNT_CHANGED_EVENT, ({ payload }) => {
@@ -3975,7 +3977,6 @@ function MainApp() {
             <SettingsPage />
           </VisibleBootPage>
         </Suspense>
-        <CodexAccountServiceHost activePage={page === 'codex' || page === 'codex-api-service'} />
       </div>
     </div>
   );

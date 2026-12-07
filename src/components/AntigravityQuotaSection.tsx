@@ -61,10 +61,18 @@ export function AntigravityQuotaSection({
         key={key}
         className={`ag-quota-cell ${quotaClass}${fullWidth ? ' ag-quota-cell--full' : ''}`}
       >
-        <div className="ag-quota-cell-head">
-          <span className="ag-quota-cell-label" title={label}>
-            {label}
-          </span>
+        <span className="ag-quota-cell-label" title={label}>
+          {label}
+        </span>
+        <div className="ag-quota-cell-meter">
+          <div className="ag-quota-bar-track" aria-hidden="true">
+            {percentage != null && (
+              <div
+                className={`ag-quota-bar-fill ${quotaClass}`}
+                style={{ width: `${Math.max(0, Math.min(100, percentage))}%` }}
+              />
+            )}
+          </div>
           <span
             className={`ag-quota-cell-pct ${quotaClass}`}
             title={blockedReason || (percentage == null ? t('overview.noQuotaData') : undefined)}
@@ -72,19 +80,13 @@ export function AntigravityQuotaSection({
             {percentage == null ? '—' : `${percentage}%`}
           </span>
         </div>
-        <div className="ag-quota-bar-track" aria-hidden="true">
-          {percentage != null && (
-            <div
-              className={`ag-quota-bar-fill ${quotaClass}`}
-              style={{ width: `${Math.max(0, Math.min(100, percentage))}%` }}
-            />
+        <div className="ag-quota-cell-footer">
+          {shortReset && (
+            <span className="ag-quota-cell-reset" title={fullReset}>
+              {shortReset}
+            </span>
           )}
         </div>
-        {shortReset ? (
-          <div className="ag-quota-cell-reset" title={fullReset}>
-            {shortReset}
-          </div>
-        ) : null}
       </div>
     );
   };
