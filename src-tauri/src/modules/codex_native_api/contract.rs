@@ -246,6 +246,8 @@ pub(crate) struct OwnerQuotaRejection {
     pub wait: Option<Duration>,
     /// The original routing decision would have allowed a binding fallback.
     pub binding_unavailable: bool,
+    /// Another eligible account passed the current quota and cooldown checks.
+    pub backup_available: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -263,8 +265,9 @@ pub struct ServiceError {
     /// Proven local build/connect failure before an HTTP request reached upstream.
     /// Timeouts, read failures and WebSocket upgrade failures do not establish this.
     pub upstream_not_sent: bool,
-    /// Internal identity of a candidate rejected by the local quota gate before
-    /// dispatch. This is never exposed in the public error response.
+    /// Internal identity of a candidate rejected by a local pre-dispatch gate
+    /// (quota admission or pre-send authorization validation). This is never
+    /// exposed in the public error response.
     pub local_rejected_account_id: Option<String>,
     /// Local routing evidence for owner-bound recovery, never sent to clients.
     pub(crate) owner_quota: Option<OwnerQuotaRejection>,

@@ -1,11 +1,12 @@
 {
   "name": "cockpit-tools",
   "private": true,
-  "version": "1.5.91",
+  "version": "1.5.101",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "test": "node scripts/run_node_tests.cjs",
+    "test:scrollbars": "node scripts/test-scrollbars-browser.cjs",
     "test:rust": "cargo test --package cockpit-tools --lib",
     "clean:rust:debug": "cargo clean --profile dev",
     "test:all": "npm test && npm run test:release && npm run test:rust",
@@ -42,6 +43,7 @@
     "lucide-react": "^0.562.0",
     "otpauth": "^9.5.0",
     "otplib": "^13.4.0",
+    "overlayscrollbars": "2.17.0",
     "protobufjs": "^8.7.1",
     "qrcode-generator": "2.0.4",
     "react": "^19.1.0",
@@ -66,7 +68,7 @@
     "vite": "^7.0.4"
   },
   "forkUpstream": {
-    "version": "1.5.9",
-    "commit": "c4d6f5a5e56de2b24894bd9b94d0c0b2752a4e98"
+    "version": "1.5.10",
+    "commit": "14896277a77729d807ddccbb8355c5c6aced1805"
   }
 }

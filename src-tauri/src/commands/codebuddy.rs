@@ -317,11 +317,27 @@ pub async fn inject_codebuddy_to_vscode(
             }
         };
 
-
     crate::modules::provider_current_state::set_current_account_id(
         "codebuddy",
         Some(account_id.as_str()),
     )?;
+
+    // Commit CLI pointer & default login state only AFTER Cockpit's authoritative switch succeeds,
+    // and execute file I/O off the async runtime thread.
+    let cli_account = account.clone();
+    if let Ok(Err(error)) = tauri::async_runtime::spawn_blocking(move || {
+        crate::modules::codebuddy_cli::select_default_cli_account(
+            &cli_account,
+            crate::modules::codebuddy_cli::Region::International,
+        )
+    })
+    .await
+    {
+        logger::log_warn(&format!(
+            "[CodeBuddy Switch] 同步 CLI 默认登录态失败: {}",
+            error
+        ));
+    }
 
     let _ = crate::modules::tray::update_tray_menu(&app);
 

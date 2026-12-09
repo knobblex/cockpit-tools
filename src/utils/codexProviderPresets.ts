@@ -514,6 +514,50 @@ export const CODEX_API_PROVIDER_PRESETS: readonly CodexApiProviderPreset[] = [
     website: "https://trymorse.ai/inference",
     apiKeyUrl: "https://console.trymorse.ai",
   },
+  {
+    id: "impact-relay",
+    name: "Impact Relay",
+    baseUrls: ["https://api.impact-relay.com/v1"],
+    modelCatalog: ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"],
+    website: "https://impact-relay.com",
+    apiKeyUrl: "https://impact-relay.com/api-keys",
+  },
+  {
+    id: "topxai",
+    name: "TopxAI",
+    baseUrls: ["https://api.topxai.xyz/v1"],
+    modelCatalog: ["topx-arc", "topx-orb", "topx-pip"],
+    website: "https://api.topxai.xyz/",
+    apiKeyUrl: "https://api.topxai.xyz/keys",
+  },
+  {
+    id: "ruapi",
+    name: "RuAPI",
+    baseUrls: ["https://www.ruapi.ai/v1"],
+    modelCatalog: ["gpt-6-luna", "gpt-6.2-sol"],
+    website: "https://www.ruapi.ai/",
+    apiKeyUrl: "https://www.ruapi.ai/register?lng=en",
+  },
+  {
+    id: "infer",
+    name: "Infer by Flow7",
+    baseUrls: ["https://infer.flow7.org/v1"],
+    modelCatalog: [
+      "infer/gpt-6.2-sol:low-cost",
+      "infer/gpt-6.2-astra:low-cost",
+      "infer/gpt-6.1-terra:low-cost",
+    ],
+    website: "https://infer.flow7.org",
+    apiKeyUrl: "https://infer.flow7.org/app#/keys",
+  },
+  {
+    id: "brocoding",
+    name: "Brocoding",
+    baseUrls: ["https://brocod.ing/v1"],
+    modelCatalog: ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"],
+    website: "https://brocod.ing",
+    apiKeyUrl: "https://brocod.ing/keys",
+  },
 ];
 
 function normalizeCodexProviderBaseUrl(value: string): string | null {

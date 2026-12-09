@@ -1,6 +1,7 @@
 import { openProxyManagement } from '../../utils/proxyManagementNavigation';
 import { Settings, Rocket, GaugeCircle, LayoutGrid, SlidersHorizontal, FileText, ChevronDown, PanelLeftClose, PanelLeftOpen, ShieldCheck, Globe2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { containsWithScrollbar } from '../../utils/scrollbarContainment';
 import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import apiKeyFunIcon from '../../assets/icons/apikey-fun.png';
@@ -82,6 +83,7 @@ const PAGE_PLATFORM_MAP: Partial<Record<Page, PlatformId>> = {
   'qoder-cn': 'qoder_cn',
   zcode: 'zcode',
   t3code: 't3code',
+  orca: 'orca',
   trae: 'trae',
   'trae-solo': 'trae_solo',
   'trae-cn': 'trae_cn',
@@ -728,8 +730,8 @@ export function SideNav({
     if (!showMore) return;
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (morePopoverRef.current?.contains(target)) return;
-      if (moreButtonRef.current?.contains(target)) return;
+      if (containsWithScrollbar(morePopoverRef.current, target)) return;
+      if (containsWithScrollbar(moreButtonRef.current, target)) return;
       setShowMore(false);
     };
     document.addEventListener('mousedown', handleClickOutside);

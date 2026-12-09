@@ -1443,18 +1443,25 @@ impl native_contract::Host for NativeHostBridge {
         Box::pin(async move {
             let collection = self.collection().await?;
             let key = native_caller_key(&collection, caller)?;
-            if route
-                .authorization_scope_fingerprint
-                .as_deref()
-                .is_some_and(|scope| {
-                    native_official_scope_fingerprint(&collection, caller) != scope
-                })
+            // WorkBuddy stores its tenant scope on the same route field but
+            // validates it independently in the ACP adapter before sending.
+            if (route.chatgpt_plan || route.official_fallback_registration_id.is_some())
+                && route
+                    .authorization_scope_fingerprint
+                    .as_deref()
+                    .is_some_and(|scope| {
+                        native_official_scope_fingerprint(&collection, caller) != scope
+                    })
             {
+                // Nothing reached upstream and the rejected route names its
+                // account: carry that identity for attribution and for the
+                // re-route helpers instead of a bare opaque 409.
                 return Err(native_error(
                     409,
                     "official_fallback_authorization_changed",
                     "API key or model authorization changed before sending",
-                ));
+                )
+                .with_local_rejected_account(route.account_id.clone()));
             }
             let account = self.load_route_account(route).await?.ok_or_else(|| {
                 native_error(

@@ -29,11 +29,14 @@ use crate::modules::{
 #[path = "t3code_provider_live.rs"]
 pub(super) mod live;
 #[path = "t3code_provider_extensions.rs"]
-pub(super) mod extensions;
+pub(crate) mod extensions;
 #[path = "t3code_antigravity_identity.rs"]
 pub(super) mod antigravity_identity;
 #[path = "t3code_antigravity_proxy_env.rs"]
 mod antigravity_proxy_env;
+#[path = "t3code_codex_proxy.rs"]
+mod codex_proxy;
+pub(crate) use codex_proxy::schedule as schedule_codex_proxy_sync;
 #[path = "t3code_antigravity_proxy.rs"]
 mod antigravity_proxy;
 pub(crate) use antigravity_proxy::sync_account as sync_antigravity_account_proxy;
@@ -47,9 +50,9 @@ pub use management::{promote_provider_account, remove_provider_instance};
 pub(crate) use management::resume_pending_defaults;
 
 const BINDINGS_META_FILE: &str = "t3code_cockpit_bindings.json";
-const ANTIGRAVITY_OAUTH_CLIENT_ID: &str =
+pub(crate) const ANTIGRAVITY_OAUTH_CLIENT_ID: &str =
     "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com";
-const ANTIGRAVITY_OAUTH_CLIENT_SECRET: &str = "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";
+pub(crate) const ANTIGRAVITY_OAUTH_CLIENT_SECRET: &str = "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";
 
 pub const DRIVER_CODEX: &str = "codex";
 pub const DRIVER_ANTIGRAVITY: &str = "antigravity";
@@ -280,6 +283,7 @@ fn parse_provider_cache_value(
     Some(T3CodeProviderRuntimeView {
         instance_id: instance_id.to_owned(),
         installed: value.get("installed").and_then(Value::as_bool),
+        version: value.get("version").and_then(Value::as_str).map(str::to_owned),
         account_email,
         workspace_id,
         auth_status,
@@ -642,7 +646,7 @@ fn codex_switch_eligibility(account: &crate::models::codex::CodexAccount) -> Cod
     }
 }
 
-fn build_codex_bindable_accounts(
+pub(crate) fn build_codex_bindable_accounts(
     all_codex: Vec<crate::models::codex::CodexAccount>,
 ) -> (Vec<T3CodeBindableAccountView>, HashSet<String>, usize) {
     let api_service_id = codex_instance::CODEX_API_SERVICE_BIND_ACCOUNT_ID;
@@ -655,6 +659,7 @@ fn build_codex_bindable_accounts(
         region: None,
         plan_badge_kind: None,
         auth_mode: "api_service".to_string(),
+        auth_expired: false,
         is_api_service: true,
         workspace_id: None,
         quota_updated_at: None,
@@ -749,6 +754,7 @@ fn build_codex_bindable_accounts(
             } else {
                 "oauth".to_string()
             },
+            auth_expired: false,
             is_api_service: false,
             workspace_id: acc.account_id.clone(),
             quota_updated_at: normalize_quota_timestamp(acc.usage_updated_at),
@@ -764,7 +770,7 @@ fn build_codex_bindable_accounts(
     (items, switchable, unverified)
 }
 
-fn build_antigravity_bindable_accounts() -> Vec<T3CodeBindableAccountView> {
+pub(crate) fn build_antigravity_bindable_accounts() -> Vec<T3CodeBindableAccountView> {
     let accounts = account::list_accounts().unwrap_or_default();
     let mut items = Vec::with_capacity(accounts.len());
     for acc in accounts {
@@ -813,6 +819,7 @@ fn build_antigravity_bindable_accounts() -> Vec<T3CodeBindableAccountView> {
             region: None,
             plan_badge_kind: None,
             auth_mode: "oauth".to_string(),
+            auth_expired: false,
             is_api_service: false,
             workspace_id: None,
             quota_updated_at: normalize_quota_timestamp(
@@ -834,7 +841,7 @@ fn build_antigravity_bindable_accounts() -> Vec<T3CodeBindableAccountView> {
     items
 }
 
-fn build_claude_bindable_accounts() -> Vec<T3CodeBindableAccountView> {
+pub(crate) fn build_claude_bindable_accounts() -> Vec<T3CodeBindableAccountView> {
     let accounts = claude_account::list_accounts();
     let mut items = Vec::with_capacity(accounts.len());
     for acc in accounts {
@@ -894,6 +901,7 @@ fn build_claude_bindable_accounts() -> Vec<T3CodeBindableAccountView> {
             region: None,
             plan_badge_kind: None,
             auth_mode: format!("{:?}", acc.auth_mode).to_ascii_lowercase(),
+            auth_expired: false,
             is_api_service: false,
             workspace_id: None,
             quota_updated_at: normalize_quota_timestamp(acc.usage_updated_at),
@@ -1111,7 +1119,7 @@ fn detect_claude_binding(
     (account, Some(email.to_owned()))
 }
 
-pub(super) async fn refresh_bound_account_quota(
+pub(crate) async fn refresh_bound_account_quota(
     driver: &str,
     account_id: &str,
 ) -> Result<(), String> {
@@ -1445,9 +1453,49 @@ pub fn get_provider_workspace(
             }
         }
 
-        let model_refresh_pending = live::model_refresh_pending(&state_dir, &instance_id);
+        let (model_refresh_pending, model_refresh_error) = if t3_running {
+            let verified_at = runtime.as_ref().filter(|status| {
+                status.source.as_deref() == Some("live")
+                    && status.availability.as_deref() == Some("available")
+                    && status.model_count > 0
+                    && !status.auth_uses_keyring
+                    && status.account_email.as_deref().zip(bound_email_final.as_deref())
+                        .is_some_and(|(observed, selected)| observed.eq_ignore_ascii_case(selected))
+            }).and_then(|status| status.checked_at.as_deref());
+            live::model_refresh_status(&resolved_t3_id, &instance_id, t3_started_at.as_deref(), verified_at)
+        } else {
+            (false, None)
+        };
         let explicit_runtime_path = raw_instances.get(&instance_id)
             .is_some_and(|entry| launch_paths::t3_explicit_runtime_path(entry, &driver));
+        let agy_cli = (driver == DRIVER_ANTIGRAVITY).then(|| {
+            use crate::models::account::{AgyCliDiagnostic, AgyProxySource};
+            let path = config_obj.and_then(|config| config.get("binaryPath"))
+                .and_then(Value::as_str).map(str::trim).filter(|path| !path.is_empty())
+                .map(str::to_owned);
+            let proxy_rows = entry.and_then(|entry| entry.get("environment")).and_then(Value::as_array);
+            let configured_proxy = proxy_rows.is_some_and(|rows| rows.iter().any(|row| {
+                row["name"].as_str().is_some_and(|name| matches!(
+                    name.to_ascii_uppercase().as_str(), "HTTP_PROXY" | "HTTPS_PROXY" | "ALL_PROXY" | "NO_PROXY"
+                ))
+            }));
+            let proxy_source = if persisted_entry.is_some_and(|binding| binding.proxy_environment.is_some()) {
+                if proxy_rows.is_some_and(|rows| rows.iter().any(|row| row["name"] == "NO_PROXY" && row["value"] == "*")) {
+                    AgyProxySource::Direct
+                } else {
+                    AgyProxySource::Account
+                }
+            } else if configured_proxy {
+                AgyProxySource::Provider
+            } else {
+                AgyProxySource::Inherited
+            };
+            AgyCliDiagnostic {
+                path,
+                version: runtime.as_ref().and_then(|status| status.version.clone()),
+                proxy_source,
+            }
+        });
         let matched_account = if bound.is_none() {
             uniquely_matched_runtime_account(&driver, runtime.as_ref(), candidates)
         } else {
@@ -1472,6 +1520,8 @@ pub fn get_provider_workspace(
             bound_updated_at,
             binding_applied_live,
             model_refresh_pending,
+            model_refresh_error,
+            agy_cli,
             pending_default: None,
             needs_repair,
             explicit_runtime_path,
@@ -1521,7 +1571,7 @@ fn remove_if_symlink(path: &Path) {
 
 /// 为 T3 Code 的 Codex Provider 实例准备完全隔离 config.toml 与 auth.json 的目录，
 /// 仅共享 sessions/skills/plugins 等非凭据目录，防止默认 ~/.codex 的网关配置串号。
-fn prepare_isolated_codex_home(
+pub(crate) fn prepare_isolated_codex_home(
     shared_home: Option<&Path>,
     target_home: &Path,
 ) -> Result<(), String> {
@@ -1559,22 +1609,22 @@ fn prepare_isolated_codex_home(
 }
 
 #[cfg(unix)]
-pub(super) fn restrict_dir(path: &Path) {
+pub(crate) fn restrict_dir(path: &Path) {
     use std::os::unix::fs::PermissionsExt;
     let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
 }
 
 #[cfg(not(unix))]
-pub(super) fn restrict_dir(_path: &Path) {}
+pub(crate) fn restrict_dir(_path: &Path) {}
 
 #[cfg(unix)]
-pub(super) fn restrict_file(path: &Path) {
+pub(crate) fn restrict_file(path: &Path) {
     use std::os::unix::fs::PermissionsExt;
     let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
 }
 
 #[cfg(not(unix))]
-pub(super) fn restrict_file(_path: &Path) {}
+pub(crate) fn restrict_file(_path: &Path) {}
 
 pub async fn bind_provider_instance_account(
     t3_instance_id: Option<&str>,
@@ -1661,8 +1711,8 @@ pub async fn switch_provider_instance_account(
         && provider.bound_updated_at.is_some()
         && !provider.needs_repair
         && (!running || provider.binding_applied_live)
-        && (driver != DRIVER_ANTIGRAVITY || antigravity_proxy::is_current(
-            &state_dir, provider_instance_id, cockpit_account_id,
+        && (!antigravity_proxy::supports(driver) || antigravity_proxy::is_current(
+            &state_dir, provider_instance_id, driver, cockpit_account_id,
         ).await?)
     {
         return Ok(provider_switch_result(workspace, enabled, running));
@@ -1888,7 +1938,16 @@ async fn prepare_provider_binding_entry(
         .map_err(|error| error.to_string())??;
         extensions::merge_managed_environment(entry, &outcome.environment, true);
         remove_provider_status_cache(state_dir, instance_id);
-        (outcome.config_patch, outcome.binding, None)
+        let mut binding = outcome.binding;
+        let environment = if antigravity_proxy::supports(driver) {
+            let proxy = antigravity_proxy::prepare(state_dir, instance_id, driver, account_id, entry)
+                .await?;
+            binding.proxy_environment = proxy.sealed_state;
+            Some(proxy.environment)
+        } else {
+            None
+        };
+        (outcome.config_patch, binding, environment)
     } else {
         write_provider_account(
             state_dir, instance_id, driver, account_id, Some(entry), prepare_and_verify,
@@ -1923,15 +1982,15 @@ fn persist_provider_entry(
     let Some(binding) = binding else {
         return write_t3_settings_json(state_dir, &settings);
     };
-    let is_antigravity = binding.driver == DRIVER_ANTIGRAVITY;
+    let owns_proxy = antigravity_proxy::supports(&binding.driver);
     let staged = antigravity_proxy::stage_binding(state_dir, instance_id, &original, binding)?;
-    let mut bindings = if is_antigravity { antigravity_proxy::checked_bindings(state_dir)? }
+    let mut bindings = if owns_proxy { antigravity_proxy::checked_bindings(state_dir)? }
         else { load_persisted_bindings(state_dir) };
     let previous = bindings.insert(instance_id.to_owned(), staged.clone());
     // Write-ahead snapshots remain recoverable even if publication is interrupted.
     save_persisted_bindings(state_dir, &bindings)?;
     if let Err(error) = write_t3_settings_json(state_dir, &settings) {
-        if is_antigravity { return Err(error); }
+        if owns_proxy { return Err(error); }
         if let Some(previous) = previous { bindings.insert(instance_id.to_owned(), previous); }
         else { bindings.remove(instance_id); }
         return match save_persisted_bindings(state_dir, &bindings) {
@@ -1939,7 +1998,7 @@ fn persist_provider_entry(
             Err(restore_error) => Err(format!("{error}\n{restore_error}")),
         };
     }
-    if is_antigravity {
+    if owns_proxy {
         bindings.insert(instance_id.to_owned(), antigravity_proxy::finish_binding(staged));
         save_persisted_bindings(state_dir, &bindings)?;
     }
@@ -1983,7 +2042,7 @@ fn save_provider_binding(
     instance_id: &str,
     binding: PersistedProviderBinding,
 ) -> Result<(), String> {
-    let mut bindings = if binding.driver == DRIVER_ANTIGRAVITY {
+    let mut bindings = if antigravity_proxy::supports(&binding.driver) {
         antigravity_proxy::checked_bindings(state_dir)?
     } else { load_persisted_bindings(state_dir) };
     bindings.insert(instance_id.to_owned(), binding);
@@ -2045,10 +2104,9 @@ async fn write_provider_account(
     let mut routing = Map::new();
     // Resolve before credential preparation/verification so proxy failures cannot
     // become a new unproxied provider. Other drivers never enter this path.
-    let proxy = if driver == DRIVER_ANTIGRAVITY {
-        let fallback = json!({"driver": DRIVER_ANTIGRAVITY, "config": {"authMethod": "oauth-personal"}});
-        let entry = prepared_entry.unwrap_or_else(|| fallback.as_object().expect("fixture object"));
-        Some(antigravity_proxy::prepare(state_dir, &instance_id, &account_id, entry).await?)
+    let proxy = if antigravity_proxy::supports(&driver) {
+        let entry = entry_obj.cloned().unwrap_or_default();
+        Some(antigravity_proxy::prepare(state_dir, &instance_id, &driver, &account_id, &entry).await?)
     } else {
         None
     };
@@ -2200,7 +2258,7 @@ fn write_antigravity_account_to_t3_profile(
     )
 }
 
-pub(super) fn write_antigravity_acp_profile(
+pub(crate) fn write_antigravity_acp_profile(
     profile_dir: &Path,
     ag_account: &crate::models::Account,
     client_id: &str,
@@ -2304,7 +2362,7 @@ pub(super) fn write_antigravity_acp_profile(
     Ok(())
 }
 
-fn clear_claude_oauth_account_if_present(target_dir: &Path) {
+pub(crate) fn clear_claude_oauth_account_if_present(target_dir: &Path) {
     if let Ok(path) = claude_account::get_claude_code_global_config_path(target_dir) {
         if let Ok(raw) = fs::read_to_string(&path) {
             if let Ok(mut value) = serde_json::from_str::<Value>(&raw) {
@@ -2850,6 +2908,19 @@ async fn verify_and_cache_antigravity_profile(
     Ok(Some(cache_payload))
 }
 
+/// Keep the reservation from before stopping T3 until the new process starts.
+pub(crate) async fn reserve_t3_launch(
+    t3_instance_id: &str,
+) -> Result<tokio::sync::OwnedMutexGuard<()>, String> {
+    let id = t3_instance_id.to_owned();
+    let (_, state_dir) = tokio::task::spawn_blocking(move || {
+        resolve_state_dir_for_t3_instance(Some(&id))
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    codex_proxy::reserve_launch_or_sync(&state_dir).await
+}
+
 /// 在关闭旧 T3 Code 进程之后、拉起新 T3 Code 进程之前调用：
 /// 恢复 Antigravity 已验证模型缓存（防止旧进程退出前冲掉磁盘缓存），并自动修复任何旧格式凭据或遗留的 Codex shadow 目录。
 pub async fn prepare_before_t3_launch(t3_instance_id: Option<&str>) -> Result<(), String> {
@@ -2858,6 +2929,8 @@ pub async fn prepare_before_t3_launch(t3_instance_id: Option<&str>) -> Result<()
         crate::modules::logger::log_warn(&format!("[T3 Code] Could not apply saved default accounts before launch: {error}"));
     }
     antigravity_proxy::before_launch(&resolved_t3_id, &state_dir).await?;
+    codex_proxy::before_launch(&resolved_t3_id, &state_dir).await?;
+    antigravity_proxy::sync_qoder_before_launch(&resolved_t3_id, &state_dir).await?;
     let isolation = tokio::task::spawn_blocking({
         let state_dir = state_dir.clone();
         move || {
@@ -3024,6 +3097,24 @@ pub async fn upsert_provider_instance(
         .map_err(|error| error.to_string())?
 }
 
+pub async fn retry_provider_models(
+    t3_instance_id: Option<String>,
+    provider_instance_id: String,
+) -> Result<(), String> {
+    let (target_id, state_dir) = tokio::task::spawn_blocking(move || {
+        let (target_id, state_dir) = resolve_state_dir_for_t3_instance(t3_instance_id.as_deref())?;
+        if !resolve_t3_running_for_instance(&target_id) {
+            return Err(live::message("switchControlUnavailable"));
+        }
+        Ok::<_, String>((target_id, state_dir))
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    live::schedule_model_refresh(&target_id, &state_dir, &provider_instance_id);
+    t3code_app_injection::notify_provider_binding_changed(&target_id);
+    Ok(())
+}
+
 pub async fn refresh_provider_account_quota(
     t3_instance_id: Option<&str>,
     provider_instance_id: &str,
@@ -3074,7 +3165,7 @@ pub(crate) struct T3CodeTrayProviderSummary {
     pub provider_quota: Option<crate::modules::codex_provider_pool_quota::ProviderPoolQuota>,
 }
 
-fn build_t3_api_service_fallback_windows() -> Vec<T3CodeQuotaWindowView> {
+pub(crate) fn build_t3_api_service_fallback_windows() -> Vec<T3CodeQuotaWindowView> {
     crate::modules::codex_local_access::menu_bar_api_service_quota()
         .windows
         .into_iter()

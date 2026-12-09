@@ -1038,6 +1038,13 @@ struct CursorUserMetaResponse {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct CursorPlanAccess {
+    is_merged: Option<bool>,
+    cursor_plan_id: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct CursorStripeProfileResponse {
     membership_type: Option<String>,
     individual_membership_type: Option<String>,
@@ -1045,6 +1052,7 @@ struct CursorStripeProfileResponse {
     team_membership_type: Option<String>,
     is_team_member: Option<bool>,
     is_enterprise: Option<bool>,
+    plan_access: Option<CursorPlanAccess>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1147,18 +1155,50 @@ fn resolve_membership_from_stripe_profile(profile: &CursorStripeProfileResponse)
     let membership = normalize_non_empty(profile.membership_type.as_deref());
     let individual = normalize_non_empty(profile.individual_membership_type.as_deref());
 
-    if let Some(individual_value) = individual.as_ref() {
+    let resolved = if let Some(individual_value) = individual.as_ref() {
         if !individual_value.eq_ignore_ascii_case("free")
             && !matches!(
                 membership.as_deref(),
                 Some(value) if value.eq_ignore_ascii_case("enterprise")
             )
         {
-            return Some(individual_value.clone());
+            Some(individual_value.clone())
+        } else {
+            membership.or(individual)
         }
+    } else {
+        membership.or(individual)
+    };
+
+    if profile.is_enterprise == Some(true)
+        || matches!(resolved.as_deref(), Some(value) if !value.eq_ignore_ascii_case("free"))
+    {
+        return resolved;
     }
 
-    membership.or(individual)
+    if let Some(cursor_plan_id) = profile
+        .plan_access
+        .as_ref()
+        .filter(|access| access.is_merged == Some(true))
+        .and_then(|access| normalize_non_empty(access.cursor_plan_id.as_deref()))
+        .filter(|plan_id| !plan_id.eq_ignore_ascii_case("free"))
+    {
+        return Some(cursor_plan_id);
+    }
+
+    resolved
+}
+
+fn should_apply_legacy_membership_type(
+    current: Option<&str>,
+    incoming: &str,
+    stripe_paid_resolved: bool,
+) -> bool {
+    if stripe_paid_resolved {
+        return false;
+    }
+    !incoming.eq_ignore_ascii_case("free")
+        || current.is_none_or(|value| value.trim().is_empty())
 }
 
 async fn exchange_refresh_token_with_client(
@@ -1347,6 +1387,7 @@ async fn fetch_stripe_profile_with_client(
                     team_membership_type: None,
                     is_team_member: None,
                     is_enterprise: None,
+                    plan_access: None,
                 }))
             }
         }
@@ -1530,9 +1571,11 @@ async fn refresh_account_async_once(account_id: &str) -> Result<CursorAccount, S
             }
         }
 
+        let mut stripe_paid_resolved = false;
         match fetch_stripe_profile_with_client(&client, &account.access_token).await {
             Ok(Some(profile)) => {
                 if let Some(membership_type) = resolve_membership_from_stripe_profile(&profile) {
+                    stripe_paid_resolved = !membership_type.eq_ignore_ascii_case("free");
                     account.membership_type = Some(membership_type.clone());
                     upsert_cursor_auth_raw_string(
                         &mut account,
@@ -1577,7 +1620,7 @@ async fn refresh_account_async_once(account_id: &str) -> Result<CursorAccount, S
             }
         }
 
-        let usage_result = refresh_usage_snapshot(&client, &mut account).await;
+        let usage_result = refresh_usage_snapshot(&client, &mut account, stripe_paid_resolved).await;
         let usage_refreshed = usage_result.is_ok();
         match usage_result {
             Ok(()) => {
@@ -1611,6 +1654,7 @@ async fn refresh_account_async_once(account_id: &str) -> Result<CursorAccount, S
 async fn refresh_usage_snapshot(
     client: &reqwest::Client,
     account: &mut CursorAccount,
+    stripe_paid_resolved: bool,
 ) -> Result<(), String> {
     use super::cursor_usage::{dashboard_read, read_credits};
     use serde_json::json;
@@ -1680,7 +1724,13 @@ async fn refresh_usage_snapshot(
             .as_str()
             .filter(|value| !value.is_empty())
         {
-            account.membership_type = Some(mt.to_string());
+            if should_apply_legacy_membership_type(
+                account.membership_type.as_deref(),
+                mt,
+                stripe_paid_resolved,
+            ) {
+                account.membership_type = Some(mt.to_string());
+            }
         }
         // Preserve the legacy personal/team spending settings alongside the
         // desktop's included usage. The client response has no enabled flag.
@@ -2336,4 +2386,102 @@ pub fn run_quota_alert_if_needed(
 
     crate::modules::account::dispatch_quota_alert(&payload);
     Ok(Some(payload))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merged_plan_access_overrides_legacy_free_membership() {
+        let profile: CursorStripeProfileResponse = serde_json::from_value(serde_json::json!({
+            "membershipType": "free",
+            "individualMembershipType": "free",
+            "subscriptionStatus": "expiring",
+            "isTeamMember": false,
+            "teamMembershipType": null,
+            "planAccess": {
+                "isMerged": true,
+                "primaryPlan": "supergrok.lite",
+                "cursorPlanId": "plus"
+            }
+        }))
+        .expect("parse merged profile");
+
+        assert_eq!(
+            resolve_membership_from_stripe_profile(&profile).as_deref(),
+            Some("plus")
+        );
+    }
+
+    #[test]
+    fn merged_plan_access_does_not_override_enterprise_or_paid_stripe_membership() {
+        let enterprise: CursorStripeProfileResponse = serde_json::from_value(serde_json::json!({
+            "membershipType": "enterprise",
+            "individualMembershipType": "free",
+            "isEnterprise": true,
+            "planAccess": {
+                "isMerged": true,
+                "cursorPlanId": "plus"
+            }
+        }))
+        .expect("parse enterprise profile");
+        assert_eq!(
+            resolve_membership_from_stripe_profile(&enterprise).as_deref(),
+            Some("enterprise")
+        );
+
+        let paid: CursorStripeProfileResponse = serde_json::from_value(serde_json::json!({
+            "membershipType": "pro",
+            "individualMembershipType": "pro",
+            "planAccess": {
+                "isMerged": true,
+                "cursorPlanId": "plus"
+            }
+        }))
+        .expect("parse paid profile");
+        assert_eq!(
+            resolve_membership_from_stripe_profile(&paid).as_deref(),
+            Some("pro")
+        );
+    }
+
+    #[test]
+    fn unmerged_or_free_plan_access_keeps_free_membership() {
+        let unmerged: CursorStripeProfileResponse = serde_json::from_value(serde_json::json!({
+            "membershipType": "free",
+            "individualMembershipType": "free",
+            "planAccess": {
+                "isMerged": false,
+                "cursorPlanId": "plus"
+            }
+        }))
+        .expect("parse unmerged profile");
+        assert_eq!(
+            resolve_membership_from_stripe_profile(&unmerged).as_deref(),
+            Some("free")
+        );
+
+        let free_merged: CursorStripeProfileResponse = serde_json::from_value(serde_json::json!({
+            "membershipType": "free",
+            "individualMembershipType": "free",
+            "planAccess": {
+                "isMerged": true,
+                "cursorPlanId": "free"
+            }
+        }))
+        .expect("parse free merged profile");
+        assert_eq!(
+            resolve_membership_from_stripe_profile(&free_merged).as_deref(),
+            Some("free")
+        );
+    }
+
+    #[test]
+    fn legacy_free_membership_does_not_clobber_resolved_paid_plan() {
+        assert!(!should_apply_legacy_membership_type(Some("plus"), "free", false));
+        assert!(!should_apply_legacy_membership_type(Some("plus"), "pro_trial", true));
+        assert!(should_apply_legacy_membership_type(None, "free", false));
+        assert!(should_apply_legacy_membership_type(Some("free"), "pro", false));
+    }
 }

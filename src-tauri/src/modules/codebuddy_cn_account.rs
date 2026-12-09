@@ -665,22 +665,6 @@ pub fn upsert_account(payload: CodebuddyOAuthCompletePayload) -> Result<Codebudd
     Ok(account)
 }
 
-/// 判断配额/刷新错误是否属于「鉴权失败」（需要重新登录）。
-///
-/// 只认明确的失效信号；500、超时、网络抖动等可重试错误不算，
-/// 避免把暂时失败误标成账号失效。
-pub(crate) fn quota_error_is_auth_failure(message: &str) -> bool {
-    let lower = message.to_ascii_lowercase();
-    [
-        "http=401",
-        "invalid_grant",
-        "refresh token revoked",
-        "code=12153",
-    ]
-    .iter()
-    .any(|needle| lower.contains(needle))
-}
-
 async fn refresh_account_token_once(account_id: &str) -> Result<CodebuddyAccount, String> {
     crate::modules::platform_account_proxy::with_route("codebuddy_cn", account_id, async {
         let started_at = Instant::now();
@@ -697,27 +681,7 @@ async fn refresh_account_token_once(account_id: &str) -> Result<CodebuddyAccount
         let tags = account.tags.clone();
         let created_at = account.created_at;
         apply_payload(&mut account, payload);
-        if let Some(err) = quota_refresh_error {
-            // 鉴权失败（token/refresh 被吊销）与「服务端偶发错误」要区分：
-            // 前者账号已不可用，卡片不能继续显示「用量状态 正常」。
-            if quota_error_is_auth_failure(&err) {
-                account.status = Some("expired".to_string());
-                account.status_reason = Some(
-                    "登录态已失效（refresh token 被吊销），需要在 CodeBuddy 中重新登录该账号"
-                        .to_string(),
-                );
-            }
-            account.quota_query_last_error = Some(err);
-            account.quota_query_last_error_at = Some(chrono::Utc::now().timestamp_millis());
-        } else {
-            account.quota_query_last_error = None;
-            account.quota_query_last_error_at = None;
-            // 刷新成功后清掉之前标记的失效状态（其余状态由服务端 payload 决定，不覆盖）。
-            if account.status.as_deref() == Some("expired") {
-                account.status = Some("normal".to_string());
-                account.status_reason = None;
-            }
-        }
+        account.record_quota_refresh_result(quota_refresh_error);
         account.tags = tags;
         account.created_at = created_at;
         let refreshed_at = now_ts();
@@ -785,6 +749,18 @@ pub fn remove_account(account_id: &str) -> Result<(), String> {
     index.accounts.retain(|item| item.id != account_id);
     save_account_index(&index)?;
     delete_account_file(account_id)?;
+    // Only clear the pointer when the deleted account is the exact one the
+    // pointer selected (region + id). Deleting the *other* region's current
+    // account must not disturb the user's terminal-follow selection.
+    if crate::modules::codebuddy_terminal_follow::pointer_points_to(
+        crate::modules::codebuddy_cli::Region::China,
+        account_id,
+    ) {
+        let _ = crate::modules::codebuddy_terminal_follow::sync_current_account(
+            crate::modules::codebuddy_cli::Region::China,
+            None,
+        );
+    }
     Ok(())
 }
 
@@ -1383,6 +1359,9 @@ pub fn sync_account_to_default_client(account_id: &str) -> Result<(), String> {
 }
 
 pub(crate) fn resolve_current_account_id(accounts: &[CodebuddyAccount]) -> Option<String> {
+    // Read-only resolution: the terminal-follow pointer is only written by
+    // explicit switch sites (inject_codebuddy_cn_to_vscode) and deletion of
+    // the pointer-selected account.
     crate::modules::provider_current_state::resolve_existing_current_account_id(
         "codebuddy_cn",
         accounts.iter().map(|account| account.id.as_str()),

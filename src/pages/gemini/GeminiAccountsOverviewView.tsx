@@ -22,7 +22,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { AccountLastUsed } from '../../components/AccountLastUsed';
 import { AccountOverviewToolbar } from '../../components/AccountOverviewToolbar';
-import { AccountRecycleBinModal } from '../../components/AccountRecycleBinModal';
+import { AccountRecycleBinButton, AccountRecycleBinModal } from '../../components/AccountRecycleBinModal';
 import { AccountSelectionToolbar } from '../../components/AccountSelectionToolbar';
 import { ProviderAccountProxyButton } from '../../components/codex/ProviderAccountProxyButton';
 import { GeminiAccountDetailModal, GeminiAccountDialog } from '../../components/gemini/GeminiAccountDetailModal';
@@ -42,6 +42,7 @@ import {
   getGeminiTierBadge,
 } from '../../presentation/geminiAccountPresentation';
 import type { GeminiDesktopAccount } from '../../types/geminiDesktop';
+import { containsWithScrollbar } from '../../utils/scrollbarContainment';
 import { GEMINI_NO_TAG, GEMINI_UNKNOWN_PLAN } from './geminiAccountOverviewModel';
 import type { GeminiAccountsController } from './useGeminiAccountsController';
 
@@ -142,7 +143,7 @@ export function GeminiAccountsOverviewView({ controller }: { controller: GeminiA
   useEffect(() => {
     if (!showTagFilter) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (tagFilterRef.current?.contains(event.target as Node)) return;
+      if (event.target instanceof Node && containsWithScrollbar(tagFilterRef.current, event.target)) return;
       setShowTagFilter(false);
     };
     const timer = window.setTimeout(() => document.addEventListener('mousedown', onPointerDown), 0);
@@ -180,18 +181,7 @@ export function GeminiAccountsOverviewView({ controller }: { controller: GeminiA
     }));
   }, [controller.planCounts, t]);
 
-  const recycleBinButton = (
-    <button
-      type="button"
-      className="btn btn-secondary account-overview-recycle"
-      title={t('common.recycleBin.title')}
-      aria-label={t('common.recycleBin.title')}
-      onClick={() => setDialog({ kind: 'recycle' })}
-    >
-      <Trash2 size={14} />
-      <span>{t('common.recycleBin.title')}</span>
-    </button>
-  );
+  const recycleBinButton = <AccountRecycleBinButton onOpen={() => setDialog({ kind: 'recycle' })} />;
 
   const resolveGroupLabel = (tag: string) => (
     tag === GEMINI_NO_TAG ? t('accounts.untagged') : controller.mask(tag)
@@ -745,6 +735,7 @@ export function GeminiAccountsOverviewView({ controller }: { controller: GeminiA
         <AccountSelectionToolbar
           selectedCount={controller.selectedIds.length}
           allSelected={controller.allPaginatedSelected}
+          hasSelectedInScope={controller.paginatedIds.some((id) => controller.selected.has(id))}
           disabled={controller.paginatedIds.length === 0}
           onToggleSelectAll={controller.toggleSelectAllPage}
           onClearSelection={controller.clearSelection}

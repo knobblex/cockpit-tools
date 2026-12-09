@@ -1390,7 +1390,7 @@ async fn native_select_route_once(
         return Err(native_owner_usage_exhausted_error(
             closest_cooldown,
             owner_reset_at,
-            closest_cooldown.is_none() && !accounts.is_empty(),
+            !accounts.is_empty(),
         ));
     }
     // A known continuation owner can be temporarily cooling even while another
@@ -1636,7 +1636,9 @@ async fn native_select_route_once(
             if !rebuild_available {
                 let reset_at = snapshot.reset_at_ms.filter(|_| quota_wait.is_none());
                 return Err(native_owner_usage_exhausted_error(
-                    wait, reset_at, wait.is_none() && has_ready_backups,
+                    wait,
+                    reset_at,
+                    has_ready_backups,
                 ));
             }
             if let Some(wait) = wait {
@@ -1661,7 +1663,11 @@ async fn native_select_route_once(
         }
         if request.preferred_account_id.is_some() {
             if !rebuild_available && confirmed_quota {
-                return Err(native_owner_usage_exhausted_error(Some(wait), None, false));
+                return Err(native_owner_usage_exhausted_error(
+                    Some(wait),
+                    None,
+                    has_ready_backups,
+                ));
             }
             return Err(native_account_cooling_error(
                 wait,
@@ -1715,11 +1721,16 @@ async fn native_select_route_once(
                 )
                 .await
                 .map_err(|_| {
+                    // The rejection is local and names its candidate: attach the
+                    // account so the request layer can try another compatible
+                    // account instead of failing the whole request, and so
+                    // diagnostics tell which account's authorization went stale.
                     native_error(
                         409,
                         "official_fallback_authorization_changed",
                         "Selected official authorization changed before preparation",
                     )
+                    .with_local_rejected_account(source_id.clone())
                 })?,
             ),
             _ => None,
@@ -1891,7 +1902,7 @@ fn native_included_quota_exhaustion(
 fn native_owner_usage_exhausted_error(
     wait: Option<Duration>,
     reset_at_ms: Option<i64>,
-    binding_unavailable: bool,
+    backup_available: bool,
 ) -> native_contract::ServiceError {
     let message = crate::modules::i18n::translate(
         &crate::modules::config::get_user_config().language,
@@ -1907,7 +1918,8 @@ fn native_owner_usage_exhausted_error(
     );
     error.owner_quota = Some(native_contract::OwnerQuotaRejection {
         wait,
-        binding_unavailable,
+        binding_unavailable: wait.is_none() && backup_available,
+        backup_available,
     });
     error
 }

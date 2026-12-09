@@ -641,6 +641,62 @@ const CC_SWITCH_DIRECT_CLAUDE_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'deepseek/deepseek-v4-pro-0813',
     }),
   }),
+  createClaudeApiProviderPreset({
+    id: 'impact-relay',
+    name: 'Impact Relay',
+    baseUrl: 'https://api.impact-relay.com',
+    website: 'https://impact-relay.com',
+    apiKeyUrl: 'https://impact-relay.com/api-keys',
+    extraEnv: modelEnv('claude-sonnet-5-5', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5-5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5-5',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'topxai',
+    name: 'TopxAI',
+    baseUrl: 'https://api.topxai.xyz',
+    website: 'https://api.topxai.xyz',
+    apiKeyUrl: 'https://api.topxai.xyz/keys',
+    extraEnv: modelEnv('topx-arc', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'topx-pip',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'topx-orb',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'ruapi',
+    name: 'RuAPI',
+    baseUrl: 'https://www.ruapi.ai',
+    website: 'https://www.ruapi.ai',
+    apiKeyUrl: 'https://www.ruapi.ai/register?lng=en',
+    extraEnv: modelEnv('claude-sonnet-5-5', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5-5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5-5',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'infer',
+    name: 'Infer by Flow7',
+    baseUrl: 'https://infer.flow7.org',
+    website: 'https://infer.flow7.org',
+    apiKeyUrl: 'https://infer.flow7.org/app#/keys',
+    extraEnv: modelEnv('infer/claude-sonnet-5-5:low-cost', {
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'infer/claude-opus-5-5:low-cost',
+    }, {
+      CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1',
+    }),
+  }),
+  createClaudeApiProviderPreset({
+    id: 'brocoding',
+    name: 'Brocoding',
+    baseUrl: 'https://brocod.ing',
+    website: 'https://brocod.ing',
+    apiKeyUrl: 'https://brocod.ing/keys',
+    extraEnv: modelEnv('claude-sonnet-5.5', {
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-5.5',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5.5',
+    }),
+  }),
 ];
 
 export const CLAUDE_API_PROVIDER_PRESETS: readonly ClaudeApiProviderPreset[] = [

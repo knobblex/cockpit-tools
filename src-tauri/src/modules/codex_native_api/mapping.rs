@@ -438,6 +438,44 @@ async fn prepare_excluding_inner(
             )
             .with_error_details(serde_json::json!({"retryable": false})));
         }
+        Err(error)
+            if websocket
+                && requested_rebuild
+                && rebuild_plan.is_none()
+                && partial_owner.is_none()
+                && request.target_account_id.is_none()
+                && request.capability_fallback_from.is_none()
+                && error
+                    .owner_quota
+                    .as_ref()
+                    .is_some_and(|quota| quota.backup_available)
+                && body["previous_response_id"]
+                    .as_str()
+                    .is_some_and(|id| !id.trim().is_empty())
+                && body["generate"] != false
+                && body["background"] != true
+                && body["conversation"].is_null()
+                && body["conversation_id"].is_null()
+                && !incoming.contains_key("conversation_id")
+                && super::output_error::is_codex_client(incoming) =>
+        {
+            // Codex can resend complete input when the response anchor is unavailable.
+            // Retain owner-quota evidence so an open socket can try its validated
+            // checkpoint before asking the client to resend.
+            let message = crate::modules::i18n::translate(
+                &crate::modules::config::get_user_config().language,
+                "common.codexUsage.ownerQuotaResendInput",
+                &[],
+            );
+            let mut retry = ServiceError::new(
+                400,
+                "previous_response_not_found",
+                message,
+            )
+            .with_upstream_not_sent(true);
+            retry.owner_quota = error.owner_quota;
+            return Err(retry);
+        }
         Err(error) => return Err(error),
     };
     // DeepSeek's Responses API is stateless. Reuse the verified HTTP checkpoint
@@ -911,13 +949,21 @@ async fn route_skipping_local_quota(
         match route(state, caller, request.clone()).await {
             Ok(selected) => return Ok(selected),
             Err(error)
-                if allow_reselect && error.code == "quota_reserved" && error.upstream_not_sent =>
+                if allow_reselect
+                    && error.upstream_not_sent
+                    && matches!(
+                        error.code,
+                        "quota_reserved" | "official_fallback_authorization_changed"
+                    ) =>
             {
                 let Some(account_id) = error.local_rejected_account_id.as_ref() else {
                     return Err(error);
                 };
                 if account_id.is_empty() || request.excluded_account_ids.contains(account_id) {
                     return Err(first_local_error.unwrap_or(error));
+                }
+                if error.code == "official_fallback_authorization_changed" {
+                    tracing::debug!(account_id = %account_id, "Reselecting after local authorization rejection");
                 }
                 request.excluded_account_ids.push(account_id.clone());
                 if first_local_error.is_none() {

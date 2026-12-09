@@ -1,4 +1,5 @@
 import { readMissingLaunchPathApp } from '../utils/appLaunchPath';
+import { containsWithScrollbar } from '../utils/scrollbarContainment';
 import { useDurableUiBooleanSetting } from './useDurableUiSetting';
 import type { FlowNoticeSettingKey } from '../utils/durableUiSettings';
 import { useAccountsOverviewFilterState } from './useAccountsOverviewFilterState';
@@ -175,6 +176,7 @@ export interface ProviderPageConfig<TAccount extends ProviderAccountBase> {
   dataService: ProviderDataService;
   /** 获取展示用 email/displayName */
   getDisplayEmail: (account: TAccount) => string;
+  isAccountAuthExpired?: (accountId: string) => boolean;
   /** 切号注入成功后的扩展回调（可选） */
   onInjectSuccess?: (params: {
     accountId: string;
@@ -686,6 +688,7 @@ export function useProviderAccountsPage<TAccount extends ProviderAccountBase>(
     defaultAddTab: defaultAddTabConfig,
     oauthAutoPrepare: oauthAutoPrepareConfig,
     dataService,
+    isAccountAuthExpired,
     searchPersistenceField,
     defaultSortBy: defaultSortByConfig,
     onExternalImportCompleted,
@@ -998,7 +1001,7 @@ export function useProviderAccountsPage<TAccount extends ProviderAccountBase>(
     if (!showTagFilter) return;
     const handleClick = (event: MouseEvent) => {
       if (!tagFilterRef.current) return;
-      if (!tagFilterRef.current.contains(event.target as Node)) {
+      if (!containsWithScrollbar(tagFilterRef.current, event.target as Node)) {
         setShowTagFilter(false);
       }
     };
@@ -1068,7 +1071,9 @@ export function useProviderAccountsPage<TAccount extends ProviderAccountBase>(
       try {
         await refreshToken(accountId);
         if (requestId === refreshRequestId.current) {
-          setMessage({ text: t('common.shared.refreshSuccess'), tone: 'success' });
+          setMessage(isAccountAuthExpired?.(accountId)
+            ? { text: t('common.shared.quota.authExpired'), tone: 'error' }
+            : { text: t('common.shared.refreshSuccess'), tone: 'success' });
         }
       } catch (e) {
         console.error(e);
@@ -1084,7 +1089,7 @@ export function useProviderAccountsPage<TAccount extends ProviderAccountBase>(
         if (requestId === refreshRequestId.current) setRefreshing(null);
       }
     },
-    [refreshToken, t],
+    [isAccountAuthExpired, refreshToken, t],
   );
 
   const handleRefreshAll = useCallback(async () => {

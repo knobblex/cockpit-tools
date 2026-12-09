@@ -34,6 +34,7 @@ pub(crate) mod antigravity_standalone_acp;
 pub mod antigravity_legacy_instance;
 #[cfg(target_os = "windows")]
 pub(crate) mod antigravity_desktop_isolation;
+pub(crate) mod antigravity_window_identity;
 pub mod antigravity_paths;
 pub mod antigravity_proxy;
 pub(crate) mod platform_account_proxy;
@@ -60,6 +61,7 @@ pub mod client_version;
 pub(crate) mod client_initialization;
 pub mod codebuddy_account;
 pub(crate) mod codebuddy_cli;
+pub(crate) mod codebuddy_terminal_follow;
 pub mod codebuddy_cn_account;
 #[path = "../../../crates/cockpit-core/src/modules/codebuddy_cli_auth.rs"]
 pub mod codebuddy_cli_auth;
@@ -314,6 +316,7 @@ pub mod zcode_oauth;
 pub mod zed_account;
 pub mod zed_instance;
 pub mod zed_oauth;
+pub mod orca;
 
 // 重新导出常用函数
 pub use account::*;

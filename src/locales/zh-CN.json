@@ -1,5 +1,6 @@
 {
   "antigravityLaunch": {
+    "desktopRestartRequired": "账号已切换。请关闭并重新打开 Antigravity 桌面端，使新账号生效。",
     "standaloneAcp": "同步独立 ACP / IDE 插件",
     "standaloneAcpReconnect": "重新连接独立 ACP 后，新会话将使用这个账号。",
     "standaloneAcpFailed": "客户端账号已切换，但独立 ACP 同步失败。{{error}}",
@@ -158,6 +159,10 @@
     "effort": "思考强度",
     "concurrency": "并发数",
     "prompt": "提示词",
+    "pinPrompt": "固定自定义题目",
+    "replacePinnedPrompt": "替换已固定题目",
+    "unpinPrompt": "取消固定题目",
+    "savePromptFailed": "自定义题目保存失败，请重试。",
     "accounts": "测试账号",
     "accountHelp": "测试会发送消息并消耗各账号额度；API Key 与仅网页会话账号不参与。",
     "emptyAccounts": "暂无可测试账号",
@@ -421,7 +426,8 @@
       "serviceUnavailable": "API 服务暂不可用，请重试。",
       "tierAdjusted": "已调整为标准",
       "averageCache": "平均缓存命中率",
-      "ownerQuotaExhausted": "原账号的额度已用尽。请等待额度重置，或使用有可用额度的账号开启新对话。"
+      "ownerQuotaExhausted": "原账号的额度已用尽。请等待额度重置，或使用有可用额度的账号开启新对话。",
+      "ownerQuotaResendInput": "上一轮响应所属账号已达使用上限，请去掉 previous_response_id 后重新发送完整对话输入。"
     },
     "apiKeyAccount": "API Key 账号",
     "status": "状态",
@@ -446,6 +452,8 @@
       "actionFailed": "批量删除操作失败：{{error}}"
     },
     "recycleBin": {
+      "allPlans": "全部套餐",
+      "matchCount": "显示 {{visible}} / 共 {{total}} 个账号",
       "loadTimeout": "读取回收站超时，请刷新重试。",
       "refreshFailed": "账号已恢复，但账号列表刷新失败，请重新加载账号列表。",
       "moveStarted": "已开始移入回收站（{{count}} 个账号）",
@@ -771,6 +779,9 @@
         "unlimited": "无限额度",
         "leftPercent": "剩余 {{value}}%",
         "weeklyLimitReached": "周额度已用尽",
+        "authExpired": "登录已失效",
+        "authExpiredHint": "请重新授权后继续使用。",
+        "cachedData": "上次成功数据",
         "cachedRefreshFailed": "刷新失败，以下为上次成功数据",
         "cachedNeedsReauth": "⚠️ 账号需完成网页验证以继续使用（以下为上次成功数据）",
         "lastSuccessfulQuery": "上次成功：{{time}}"
@@ -2089,7 +2100,10 @@
       "qoderCnPathReset": "重置默认",
       "antigravityLaunchOnSwitch": "切换时启动 Antigravity IDE",
       "antigravityLaunchOnSwitchDesc": "关闭后切号只写入 Antigravity 默认账号数据，不会关闭、启动或重启应用。",
-      "qoderCnAutoRefresh": "Qoder CN 自动刷新配额"
+      "qoderCnAutoRefresh": "Qoder CN 自动刷新配额",
+      "orcaTitle": "Orca 设置",
+      "orcaAppPath": "Orca 启动路径",
+      "orcaAppPathDesc": "留空则使用默认安装路径"
     },
     "tabs": {
       "general": "通用",
@@ -2506,32 +2520,32 @@
   },
   "accounts": {
     "agyQuota": {
+      "userinfoConnectionClosed": "连接 Google 时中断",
+      "queryFailed": "agy 查询失败",
+      "cliDiagnostic": "CLI 运行信息",
+      "cliOutput": "CLI 原始错误",
+      "legacySource": "当前显示旧接口返回的额度",
+      "diagnosticVersion": "agy 版本：{{value}}",
+      "diagnosticPath": "执行路径：{{value}}",
+      "diagnosticConfiguredPath": "实例配置路径：{{value}}",
+      "diagnosticProxy": "代理来源：{{value}}",
+      "proxySource": {
+        "account": "账号代理",
+        "cockpit": "Cockpit 平台或默认代理",
+        "direct": "直连",
+        "inherited": "继承系统或进程环境",
+        "provider": "T3 Code 提供方环境"
+      },
       "regionIneligible": "地区资格不符",
-      "regionExplanation": "当前账号不符合 Antigravity 使用资格，因为你所在的位置暂未开放 Antigravity。",
       "cliRequired": "CLI 未安装",
       "cliOutdated": "CLI 版本过旧",
-      "authRequired": "CLI 需要登录",
-      "subscriptionRequired": "需要有效订阅",
-      "identityMismatch": "CLI 登录账号不匹配",
-      "cliIo": "CLI 运行失败",
-      "cliTimeout": "CLI 查询超时",
-      "invalidResponse": "CLI 返回无效",
-      "cliFailed": "agy 查询失败",
-      "details": "详情",
-      "exitCode": "退出码 {{code}}",
-      "originalError": "官方原文",
-      "legacyQuotaShown": "当前显示旧接口返回的额度。",
-      "legacyFailed": "旧接口错误",
-      "legacyEmpty": "旧接口未返回额度。",
-      "legacySource": "旧接口",
       "install": {
         "bannerMissingTitle": "推荐安装 Antigravity CLI (agy) 查询官方额度",
         "bannerOutdatedTitle": "检测到 agy v{{current}} 版本过旧（需 v{{minimum}}+）",
-        "bannerDesc": "安装官方 agy 可准确识别地区资格、订阅状态与模型共享额度窗口；未安装时自动使用旧接口兜底。",
+        "bannerDesc": "可以跳过安装，额度仍可正常刷新。",
         "installAction": "一键安装",
         "upgradeAction": "一键升级",
         "configureAction": "配置路径",
-        "setupFromErrorAction": "安装 / 配置 agy",
         "dismissAction": "暂不提示",
         "installingShort": "安装中...",
         "modalTitle": "安装与配置 Antigravity CLI (agy)",
@@ -3107,6 +3121,7 @@
       "joiner": "、",
       "moreItems": "{{items}} 等{{total}}项",
       "quotaReset": "配额重置自动唤醒",
+      "quotaResetCooldown": "配额重置 · 最小冷却 {{minutes}} 分钟",
       "crontab": "定时任务：{{expr}}",
       "daily": "每日 {{times}}{{suffix}}",
       "weekly": "每周 {{days}} {{times}}{{suffix}}",
@@ -3189,6 +3204,7 @@
       "acpTokenLimit": "ACP 使用 CLI 的输出限制。",
       "transportClientless": "无客户端唤醒",
       "modelSelect": "模型选择",
+      "targetNotListed": "不在当前列表中",
       "modelHint": "同一配额组建议只选一个模型，多模型会依次触发。",
       "modelsEmpty": "暂无推荐模型",
       "accountSelect": "账号选择",
@@ -3223,6 +3239,9 @@
       "crontabPreviewEmpty": "请输入有效的 Crontab 表达式",
       "weeklyQuotaResetOnly": "仅在周额度重置后唤醒",
       "weeklyQuotaResetHint": "每个所选账号按自己的周额度重置时间触发。",
+      "quotaResetCooldownLabel": "最小唤醒冷却时间",
+      "quotaResetCooldownHint": "普通配额重置唤醒之间的最短间隔，至少 {{min}} 分钟；不适用于每周重置。",
+      "quotaResetCooldownInvalid": "请输入 {{min}} 至 {{max}} 之间的整数分钟。",
       "timeWindowEnabled": "启用时段策略",
       "timeWindowHint": "启用后，配额重置触发仅在指定时段内执行；时段外使用固定时间触发。",
       "timeWindow": "配额重置活跃窗口",
@@ -3452,7 +3471,8 @@
       "check": "检查状态",
       "notRunning": "暂未检测到目标实例。请稍后检查，或关闭此窗口后重试启动。",
       "checkFailed": "暂时无法读取运行状态，请稍后重试检查。",
-      "maintenanceDeferred": "部分会话维护暂未完成，已保留历史，稍后可在会话管理中重试。"
+      "maintenanceDeferred": "部分会话维护暂未完成，已保留历史，稍后可在会话管理中重试。",
+      "maintenanceBackupDiskFull": "会话库备份空间不足，已暂缓自动修复。腾出空间后，可在「会话管理」中重试。"
     },
     "launchErrors": {
       "guardianBudgetRepairFailed": "Codex 未能验证 Guardian 预算修复。请检查该实例实际使用的 Guardian 配置（{{path}}），然后重试。",
@@ -5604,6 +5624,7 @@
         "indexingProjects": "正在补齐历史项目归属…",
         "noResults": "当前筛选没有匹配记录",
         "unpriced": "部分用量缺少模型定价",
+        "noModelPricing": "缺少模型定价",
         "costHelp": "按模型 API 单价估算",
         "page": "第 {{page}} 页"
       },
@@ -6276,7 +6297,9 @@
       "serverList": "服务器列表",
       "serverListLead": "选择同步目标（可多选）",
       "serverCount": "{{count}} 台",
-      "autoSyncBadge": "自动同步"
+      "autoSyncBadge": "自动同步",
+      "builtinOpenaiRelay": "兼容旧会话（内置 openai 中转）",
+      "builtinOpenaiRelayHint": "同步第三方 API Key 时保留内置 openai 供应商并把请求指向中转地址，旧会话不再 401；切回 ChatGPT 会自动清除。"
     },
     "accounts": {
       "showRelayQuota": "显示中转额度",
@@ -8719,6 +8742,11 @@
       "modelsReady": "模型可用 · {{count}}",
       "authRequired": "需要授权",
       "runtimePending": "T3 Code 正在配置中",
+      "modelRefreshFailed": "模型刷新失败",
+      "modelRefreshInterrupted": "T3 Code 中断了模型刷新，请重试。",
+      "modelRefreshTimedOut": "等待 T3 Code 刷新模型超时，请重试。",
+      "modelRefreshRejected": "T3 Code 未完成模型刷新，请重试。",
+      "modelsUnverified": "模型待验证",
       "runtimeNotFound": "缺少 {{app}}",
       "runtimeError": "运行时不可用",
       "runtimeExplicitPath": "请在 T3 Code 的「智能体提供方」设置中检查该提供方的自定义路径。",
@@ -9085,7 +9113,13 @@
       "launchFailed": "CodeBuddy CLI 启动失败。",
       "terminalFailed": "无法打开终端。",
       "terminalUnsupported": "请在通用设置中选择受支持的终端。macOS 可用 Terminal、iTerm2 或 Ghostty。"
-    }
+    },
+    "followTitle": "终端跟随账号",
+    "followHint": "可选开启：开启后，终端里直接输入 codebuddy 会自动跟随 Cockpit 当前选中的账号；带参数的调用仍走原 CLI。可随时关闭以移除该钩子。",
+    "followInstall": "开启终端跟随",
+    "followUninstall": "关闭终端跟随",
+    "followEnabled": "终端跟随已开启",
+    "followDisabled": "终端跟随未开启"
   },
   "codebuddyCn": {
     "title": "CodeBuddy CN 账号管理",
@@ -10614,6 +10648,106 @@
       "fileOps": "文件读 / 写",
       "commands": "命令执行",
       "subagents": "子代理调用"
+    },
+    "tabs": {
+      "usage": "会话用量",
+      "calibration": "配额容量测算"
+    },
+    "calibration": {
+      "scope": {
+        "tierLabel": "套餐范围",
+        "accountLabel": "账号筛选",
+        "auto": "自动（最活跃套餐）",
+        "all": "全部套餐",
+        "allAccounts": "当前套餐全部账号",
+        "resolved": "当前范围：{{tier}}"
+      },
+      "filters": {
+        "sinceLabel": "自定义起始时间"
+      },
+      "actions": {
+        "toggleMask": "隐藏或显示账号邮箱",
+        "mask": "脱敏邮箱",
+        "unmask": "显示邮箱"
+      },
+      "empty": {
+        "title": "暂无配额观测历史",
+        "desc": "在使用 Antigravity 期间于 Cockpit Tools 中刷新账号配额，即可将配额扣减与本地 Token 消耗关联测算。"
+      },
+      "attribution": {
+        "attributed": "当前窗口的 Token 消耗已按桌面实例归属时段精确拆分至对应账号。",
+        "localPool": "当前窗口按本机全部 Antigravity 会话汇总计算；建议将套餐范围筛选为实际消耗配额的层级以获得最准确结果。"
+      },
+      "confidence": {
+        "high": "高置信度",
+        "medium": "中等置信度",
+        "low": "样本偏少",
+        "lowHint": "当前窗口累计扣减较少（周 {{weeklyDrop}}% / 5h {{h5Drop}}%），百分比整数取整误差会放大波动；消耗达 ≥15% 周额度后结果更稳定。"
+      },
+      "era": {
+        "custom": "自定义窗口",
+        "current": "周期 {{index}}（当前）",
+        "historical": "周期 {{index}}",
+        "now": "当前"
+      },
+      "kpi": {
+        "weeklyPool": "单号 100% 周池等效价值",
+        "projectedFrom5h": "5h×4 推算：{{usd}}",
+        "h5Pool": "单号 100% 5h 池等效价值",
+        "ratio5hWeekly": "5h / 周扣减比：{{ratio}}×",
+        "no5hRatio": "暂无 5h 扣减样本",
+        "windowSpend": "窗口等效消耗与扣减",
+        "dropSummary": "周 -{{weekly}}% · 5h -{{h5}}% · {{turns}} 轮",
+        "cacheMix": "缓存命中率与计费结构",
+        "mixObserved": "实测结构（{{tokens}}）",
+        "mixFallback": "参考结构（90% 缓存 / 9% 输入 / 1% 输出）"
+      },
+      "sections": {
+        "modelCapacity": "等效模型 Token 容量估算",
+        "modelCapacityHint": "按时序官网定价与当前缓存结构加权折算",
+        "cycleHistory": "重置周期校准对比",
+        "cycleCount": "共识别 {{count}} 个周期",
+        "accounts": "账号配额观测明细",
+        "accountCount": "范围内 {{count}} 个 / 共 {{total}} 个"
+      },
+      "columns": {
+        "model": "模型",
+        "blendedRate": "加权单价 $/1M",
+        "weeklyCapacity": "单号 100% 周容量",
+        "h5Capacity": "单号 100% 5h 容量",
+        "remainingWeekly": "当前范围预计剩余",
+        "cycle": "周期",
+        "window": "统计时间窗",
+        "drops": "周 / 5h 扣减",
+        "geminiSpend": "Gemini 等效支出",
+        "weeklyUsd": "100% 周池美元",
+        "h5Usd": "100% 5h 池美元",
+        "confidence": "置信度",
+        "account": "账号",
+        "tier": "套餐",
+        "h5Remaining": "5h 剩余",
+        "weeklyRemaining": "周剩余",
+        "resetAt": "周重置时间",
+        "windowDrop": "窗口内扣减"
+      }
+    },
+    "forecast": {
+      "title": "Antigravity 配额预测",
+      "basis": "Pro 账号 · Gemini 4 Hydrogen 等价 Token",
+      "assumptions": "根据最近 14 个完整本地日期内可归属的 Gemini 用量估算。需求均匀分布，每个配额窗口只计入已报告的下一次重置。",
+      "demand": "预计需求",
+      "covered": "预计可覆盖量",
+      "statusCovered": "已知配额可覆盖",
+      "statusUnknown": "后续配额未知",
+      "statusGap": "预计配额缺口",
+      "todaySlots": "今日分段",
+      "needHistory": "需要更多可归属的 Pro 用量及两个配额窗口的变化记录，才能估算需求和覆盖量。",
+      "needQuota": "暂无 Pro 账号的当前 5 小时和周配额记录。",
+      "failed": "无法加载配额预测数据。",
+      "splits": "预计分担账号",
+      "resets": "已知重置",
+      "missingAccounts": "部分账号的配额窗口无法确认。",
+      "shortReset": "5 小时配额重置"
     }
   },
   "antigravity": {
@@ -10679,5 +10813,111 @@
     "tokensByType": "按类型分布",
     "uncachedInput": "未缓存输入",
     "other": "其他"
+  },
+  "orca": {
+    "codexNative": {
+      "title": "更新 Codex 供应商？",
+      "reason": "Orca 需要 OpenAI 官方供应商来同步 ChatGPT 账号和额度。",
+      "customProvider": "自定义供应商",
+      "description": "使用默认配置的 Codex 将改走 OpenAI，现有登录会保留。",
+      "addAction": "更新配置并添加",
+      "syncAction": "更新配置并同步",
+      "remember": "以后从 Cockpit 同步 Orca 时，自动将供应商改为 OpenAI",
+      "configChanged": "Codex 配置刚被修改，请重试。",
+      "updatedLaunchFailed": "Codex 配置已更新，但 Orca 启动失败。",
+      "unconfirmed": "Codex 配置已更新，Orca 尚未确认该账号。"
+    },
+    "flowNotice": {
+      "title": "Orca 多平台账号联动说明",
+      "desc": "直接复用 Cockpit 本地已保存的 11 个平台账号，不向外部上传凭据；按绑定项在 Orca userData 下生成独立隔离目录与 CLI 启动包装器。",
+      "isolation": "Antigravity、Codex 和 Claude Code 的托管账号通过 Orca 的账号接口同步，其他代理使用各自的启动配置。",
+      "modes": "支持 Orca 内置对话和终端代理，并可导入本机 Orca 的 Codex 与 Claude Code 账号。"
+    },
+    "overview": {
+      "searchPlaceholder": "搜索平台、账号或套餐...",
+      "rpcConnected": "RPC 已连接",
+      "noPlatformsAvailable": "暂无匹配的平台或已关联账号",
+      "sharedCodebuddySlot": "共用 CodeBuddy 槽位",
+      "sharedCodebuddySlotDesc": "Orca 内置单个 codebuddy 槽位，CodeBuddy 国际版与国内版共用该默认激活位，启用其一会自动切换。",
+      "activeTag": "当前启用",
+      "useInOrca": "设为启用",
+      "removeConfirmDesc": "确定从 Orca 关联列表中移除 {{name}} 吗？Cockpit 中的原始账号不会被删除。"
+    },
+    "modes": {
+      "nativeChat": "原生对话",
+      "acpChat": "ACP 对话",
+      "terminalCli": "终端 CLI"
+    },
+    "status": {
+      "isolatedCodex": "独立登录",
+      "isolatedCodexDesc": "Orca 的新 Codex 对话和终端使用此 Cockpit 账号。请在此处选择默认账号。",
+      "liveActive": "已热更新",
+      "readyOnLaunch": "等待同步",
+      "standby": "候选中",
+      "cliNotDetected": "未检测到 CLI",
+      "cliNotDetectedDesc": "默认路径未检测到对应 CLI 可执行文件，可在「运行参数」中手动指定命令路径。"
+    },
+    "nativeSettings": {
+      "sectionTitle": "Orca 工作区偏好",
+      "defaultSurface": "默认交互界面",
+      "defaultSurfaceDesc": "设置新建 Orca 智能体会话时默认打开对话面板还是终端标签页。",
+      "surfaceChat": "对话面板",
+      "surfaceTerminal": "终端标签页",
+      "defaultAgent": "默认工作区智能体",
+      "defaultAgentDesc": "打开新工作区时优先选中的 Orca 内置智能体。",
+      "agentAuto": "跟随 Orca 默认"
+    },
+    "platformOrder": {
+      "button": "平台排序",
+      "title": "平台显示顺序",
+      "hint": "拖拽或使用上下箭头调整 Orca 页面中 11 个平台分组的排列顺序。",
+      "saveFailed": "保存平台顺序失败：{{error}}"
+    },
+    "runtimeModal": {
+      "shortButton": "运行参数",
+      "title": "运行参数配置",
+      "commandPath": "自定义 CLI / 可执行文件路径",
+      "commandPathDesc": "留空则自动探测官方 CLI 或使用 Cockpit 隔离启动包装器。",
+      "commandPathPlaceholder": "留空自动探测默认路径",
+      "extraArgs": "附加启动参数",
+      "extraArgsDesc": "追加到 Orca 智能体启动命令末尾（以空格分隔）。",
+      "extraEnv": "附加环境变量",
+      "extraEnvDesc": "在 Cockpit 托管凭据与代理环境变量之上合并注入。",
+      "addEnv": "添加变量"
+    },
+    "localImport": {
+      "button": "从 Orca 导入",
+      "buttonDesc": "扫描本机 Orca 的 codex-accounts 与 claude-profiles 目录，将未收录账号导入 Cockpit。",
+      "successSummary": "已从本机 Orca 导入：Codex +{{codex}}、Claude +{{claude}}（跳过已存在 {{skipped}} 项）。",
+      "allExisting": "本机 Orca 中的 {{skipped}} 个 Codex/Claude 配置均已存在于 Cockpit。",
+      "empty": "未在本机 Orca 数据目录中发现可导入的 Codex 或 Claude 账号配置。"
+    },
+    "dashboard": {
+      "primaryAgent": "主启用智能体",
+      "secondaryAgent": "次启用智能体",
+      "noActiveProviders": "暂未启用 Orca 关联平台",
+      "noMoreProviders": "暂无更多启用智能体",
+      "manageProviders": "管理 Orca 关联账号"
+    },
+    "messages": {
+      "selectionNotConfirmed": "Orca 未确认目标账号。",
+      "accountUnavailable": "找不到此 Cockpit 账号。",
+      "bindingRemoved": "已移除关联。",
+      "appliedLive": "已通过本地 RPC 实时同步到运行中的 Orca。",
+      "restartRequired": "已写入 Orca 配置，重启 Orca 后生效。",
+      "savedForNextLaunch": "绑定已保存在 Cockpit。Orca 连接后会同步。",
+      "restartBanner": "检测到 Orca 正在运行但本次变更未能通过 RPC 热应用，请重启 Orca 使最新绑定生效。",
+      "launchedSuccess": "已按当前关联配置启动 Orca。",
+      "restartedSuccess": "已重启 Orca 并应用最新关联配置。"
+    },
+    "usageStats": {
+      "scopeOrcaOnly": "仅 Orca 目录",
+      "loadingTitle": "正在读取 Orca 本地用量统计…",
+      "emptyDesc": "当前时间范围内未发现本地会话 Token 记录，在 Orca 中运行智能体会话后点击刷新即可更新。",
+      "notRunningTitle": "Orca 当前未运行",
+      "notRunningDesc": "启动 Orca 并运行智能体会话后，即可在本地统计多平台 Token 与参考费用。",
+      "startOrca": "启动 Orca",
+      "offlineCachedNotice": "当前展示上次扫描的本地用量快照（{{time}}）。"
+    }
   }
 }

@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { useTranslation } from "react-i18next";
 import type { CodexLocalAccessStatsWindow } from "../../types/codexLocalAccess";
 import { formatSessionUsageTokensShort } from "../../utils/codexSessionUsageFormat";
+import { buildMonotoneSvgPath } from "../usage/usageMonotoneMath";
 import "./CodexUsageTrend.css";
 
 type UsageTrendMetric = "totalTokens" | "requestCount" | "estimatedCostUsd";
@@ -40,25 +41,6 @@ function formatBucketLabel(timestamp: number, hourly: boolean, lang: string, tim
   return hourly
     ? date.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", timeZone })
     : date.toLocaleDateString(lang, { month: "numeric", day: "numeric", timeZone });
-}
-
-function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
-  if (points.length === 0) return "";
-  if (points.length === 1) return `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
-  return points.slice(0, -1).reduce((path, current, index) => {
-    const next = points[index + 1];
-    const previous = points[Math.max(0, index - 1)];
-    const afterNext = points[Math.min(points.length - 1, index + 2)];
-    const controlOne = {
-      x: current.x + (next.x - previous.x) / 6,
-      y: current.y + (next.y - previous.y) / 6,
-    };
-    const controlTwo = {
-      x: next.x - (afterNext.x - current.x) / 6,
-      y: next.y - (afterNext.y - current.y) / 6,
-    };
-    return `${path} C ${controlOne.x.toFixed(2)} ${controlOne.y.toFixed(2)}, ${controlTwo.x.toFixed(2)} ${controlTwo.y.toFixed(2)}, ${next.x.toFixed(2)} ${next.y.toFixed(2)}`;
-  }, `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`);
 }
 
 function tokenComposition(points: UsageTrendPoint[]) {
@@ -160,8 +142,8 @@ export function CodexUsageTrend({
     });
   }, [metric, tokenMetric, trend, elapsed, firstBucket, plotWidth, plotHeight]);
 
-  const linePath = tokenMetric ? "" : buildSmoothPath(points);
-  const areaPath = points.length > 0
+  const linePath = tokenMetric || points.length < 2 ? "" : buildMonotoneSvgPath(points, PLOT.top, plotBottom);
+  const areaPath = linePath
     ? `${linePath} L ${points[points.length - 1].x.toFixed(2)} ${(CHART_HEIGHT - PLOT.bottom).toFixed(2)} L ${points[0].x.toFixed(2)} ${(CHART_HEIGHT - PLOT.bottom).toFixed(2)} Z`
     : "";
   const maxValue = points.length > 0 ? Math.max(...points.map((point) => point.value)) : 0;
@@ -336,12 +318,12 @@ export function CodexUsageTrend({
                       y1={cumulativeY(totalValue)} y2={cumulativeY(totalValue)} />
                   ) : <path className="codex-usage-trend__cumulative-line" d={cumulativeLine} />}
                 </>
-              ) : (
+              ) : linePath ? (
                 <>
                   <path className="codex-usage-trend__area" d={areaPath} fill={`url(#${chartId}-area)`} />
                   <path className="codex-usage-trend__line" d={linePath} />
                 </>
-              )}
+              ) : null}
               {hoveredPoint ? (
                 <>
                   <rect

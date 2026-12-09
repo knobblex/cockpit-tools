@@ -1,5 +1,6 @@
 {
   "antigravityLaunch": {
+    "desktopRestartRequired": "계정이 전환되었습니다. 변경 사항을 적용하려면 Antigravity 데스크톱 앱을 닫았다가 다시 열어 주세요.",
     "standaloneAcp": "독립형 ACP / IDE 플러그인 동기화",
     "standaloneAcpReconnect": "새 세션에서 이 계정을 사용하려면 독립형 ACP를 다시 연결하세요.",
     "standaloneAcpFailed": "클라이언트 계정은 전환했지만 ACP 동기화에 실패했습니다. {{error}}",
@@ -158,6 +159,10 @@
     "effort": "추론 수준",
     "concurrency": "동시 작업 수",
     "prompt": "프롬프트",
+    "pinPrompt": "사용자 지정 문제 고정",
+    "replacePinnedPrompt": "고정된 문제 교체",
+    "unpinPrompt": "문제 고정 해제",
+    "savePromptFailed": "사용자 지정 문제를 저장하지 못했습니다. 다시 시도하세요.",
     "accounts": "테스트 계정",
     "accountHelp": "테스트는 프롬프트를 전송하며 각 계정의 할당량을 사용합니다. API 키 계정과 웹 세션만 있는 계정은 제외됩니다.",
     "emptyAccounts": "테스트 가능한 계정 없음",
@@ -421,7 +426,8 @@
       "serviceUnavailable": "API 서비스를 사용할 수 없습니다. 다시 시도하세요.",
       "tierAdjusted": "표준으로 조정됨",
       "averageCache": "평균 캐시 적중률",
-      "ownerQuotaExhausted": "기존 계정의 사용 한도를 모두 소진했습니다. 한도가 초기화될 때까지 기다리거나, 사용량이 남아 있는 계정으로 새 대화를 시작하세요."
+      "ownerQuotaExhausted": "기존 계정의 사용 한도를 모두 소진했습니다. 한도가 초기화될 때까지 기다리거나, 사용량이 남아 있는 계정으로 새 대화를 시작하세요.",
+      "ownerQuotaResendInput": "이전 응답이 속한 계정이 사용 한도에 도달했습니다. previous_response_id 없이 전체 대화 입력을 다시 보내세요."
     },
     "apiKeyAccount": "API Key 계정",
     "status": "상태",
@@ -446,6 +452,8 @@
       "actionFailed": "일괄 삭제 작업 실패: {{error}}"
     },
     "recycleBin": {
+      "allPlans": "모든 요금제",
+      "matchCount": "{{total}}개 중 {{visible}}개 표시",
       "loadTimeout": "휴지통 읽기 시간이 초과되었습니다. 새로 고침 후 다시 시도하세요.",
       "refreshFailed": "계정은 복원되었으나 목록을 새로 고치지 못했습니다. 계정 목록을 다시 불러오세요.",
       "moveStarted": "계정 {{count}}개를 휴지통으로 이동하기 시작했습니다",
@@ -764,6 +772,9 @@
         "unlimited": "무제한 할당량",
         "leftPercent": "{{value}}% 남음",
         "weeklyLimitReached": "주간 한도 도달",
+        "authExpired": "로그인 만료",
+        "authExpiredHint": "계속하려면 다시 인증하세요.",
+        "cachedData": "마지막으로 불러온 데이터",
         "cachedRefreshFailed": "새로고침 실패; 마지막으로 성공한 데이터를 표시합니다",
         "lastSuccessfulQuery": "마지막 성공: {{time}}",
         "cachedNeedsReauth": "⚠️ 계속하려면 웹 인증이 필요합니다(아래는 마지막 성공 데이터입니다)"
@@ -1850,7 +1861,10 @@
       "qoderCnPathReset": "기본값으로 재설정",
       "antigravityLaunchOnSwitch": "전환 시 Antigravity IDE 실행",
       "antigravityLaunchOnSwitchDesc": "끄면 전환 시 Antigravity IDE 기본 계정 데이터만 쓰고 앱을 닫거나 실행하거나 다시 시작하지 않습니다.",
-      "qoderCnAutoRefresh": "Qoder CN 자동 할당량 갱신"
+      "qoderCnAutoRefresh": "Qoder CN 자동 할당량 갱신",
+      "orcaTitle": "Orca 설정",
+      "orcaAppPath": "Orca 실행 경로",
+      "orcaAppPathDesc": "비워 두면 기본 설치 경로를 사용합니다"
     },
     "network": {
       "apiTitle": "반중력 조종석 API",
@@ -2261,32 +2275,32 @@
   },
   "accounts": {
     "agyQuota": {
+      "userinfoConnectionClosed": "Google 연결이 끊겼습니다",
+      "queryFailed": "agy 조회 실패",
+      "cliDiagnostic": "CLI 실행 정보",
+      "cliOutput": "CLI 오류 출력",
+      "legacySource": "이전 인터페이스에서 가져온 할당량 표시 중",
+      "diagnosticVersion": "agy 버전: {{value}}",
+      "diagnosticPath": "실행 파일: {{value}}",
+      "diagnosticConfiguredPath": "설정된 실행 파일: {{value}}",
+      "diagnosticProxy": "프록시 출처: {{value}}",
+      "proxySource": {
+        "account": "계정 프록시",
+        "cockpit": "Cockpit 플랫폼 또는 기본 프록시",
+        "direct": "직접 연결",
+        "inherited": "시스템 또는 프로세스에서 상속",
+        "provider": "T3 Code 공급자 환경"
+      },
       "regionIneligible": "지역 자격 미충족",
-      "regionExplanation": "현재 위치에서 Antigravity를 아직 사용할 수 없어 이 계정은 자격을 충족하지 않습니다.",
       "cliRequired": "CLI 미설치",
       "cliOutdated": "CLI 버전이 오래됨",
-      "authRequired": "CLI 로그인 필요",
-      "subscriptionRequired": "유효한 구독 필요",
-      "identityMismatch": "CLI 계정 불일치",
-      "cliIo": "CLI 실행 실패",
-      "cliTimeout": "CLI 조회 시간 초과",
-      "invalidResponse": "잘못된 CLI 응답",
-      "cliFailed": "agy 조회 실패",
-      "details": "자세히",
-      "exitCode": "종료 코드 {{code}}",
-      "originalError": "원본 오류",
-      "legacyQuotaShown": "이전 API의 할당량을 표시합니다.",
-      "legacyFailed": "이전 API 오류",
-      "legacyEmpty": "이전 API가 할당량을 반환하지 않았습니다.",
-      "legacySource": "이전 API",
       "install": {
         "bannerMissingTitle": "공식 할당량 조회를 위해 Antigravity CLI (agy) 설치 권장",
         "bannerOutdatedTitle": "agy v{{current}} 버전이 오래되었습니다 (v{{minimum}}+ 필요)",
-        "bannerDesc": "공식 agy를 설치하면 지역 자격, 구독 상태, 공유 할당량 구간을 정확히 확인할 수 있으며 미설치 시 기존 API로 자동 대체됩니다.",
+        "bannerDesc": "agy를 설치하지 않아도 할당량을 새로고침할 수 있습니다.",
         "installAction": "원클릭 설치",
         "upgradeAction": "원클릭 업데이트",
         "configureAction": "경로 설정",
-        "setupFromErrorAction": "agy 설치 / 설정",
         "dismissAction": "닫기",
         "installingShort": "설치 중...",
         "modalTitle": "Antigravity CLI (agy) 설치 및 설정",
@@ -2862,6 +2876,7 @@
       "joiner": ", ​",
       "moreItems": "{{items}} ({{total}}개)",
       "quotaReset": "할당량 재설정 자동 깨우기",
+      "quotaResetCooldown": "할당량 초기화 · 최소 대기 {{minutes}}분",
       "crontab": "크론탭: {{expr}}",
       "daily": "매일 {{times}}{{suffix}}",
       "weekly": "매주 {{days}} {{times}}{{suffix}}",
@@ -2944,6 +2959,7 @@
       "acpTokenLimit": "ACP는 CLI의 출력 한도를 사용합니다.",
       "transportClientless": "클라이언트 없이",
       "modelSelect": "모델 선택",
+      "targetNotListed": "현재 목록에 없음",
       "modelHint": "같은 할당량 그룹에서는 하나의 모델을 추천합니다. 여러 모델은 순차 실행됩니다.",
       "modelsEmpty": "추천 모델 없음",
       "accountSelect": "계정 선택",
@@ -2978,6 +2994,9 @@
       "crontabPreviewEmpty": "유효한 Crontab 표현식을 입력하세요",
       "weeklyQuotaResetOnly": "주간 할당량이 초기화된 후에만 깨우기",
       "weeklyQuotaResetHint": "선택한 각 계정은 해당 계정의 주간 할당량이 초기화된 후에 깨어납니다.",
+      "quotaResetCooldownLabel": "최소 깨우기 대기 시간",
+      "quotaResetCooldownHint": "일반 할당량 초기화 깨우기 사이의 최소 간격입니다. 최소 {{min}}분이며 주간 초기화에는 적용되지 않습니다.",
+      "quotaResetCooldownInvalid": "{{min}}~{{max}} 사이의 정수(분)를 입력하세요.",
       "timeWindowEnabled": "시간 창 사용",
       "timeWindowHint": "활성화하면 할당량 재설정은 창 내에서만 동작하며, 밖에서는 고정 시간 사용.",
       "timeWindow": "할당량 재설정 시간 창",
@@ -3207,7 +3226,8 @@
       "check": "상태 확인",
       "notRunning": "대상 인스턴스가 아직 감지되지 않았습니다. 나중에 다시 확인하거나 이 창을 닫은 후 시작을 재시도하세요.",
       "checkFailed": "실행 상태를 읽을 수 없습니다. 나중에 다시 확인하세요.",
-      "maintenanceDeferred": "일부 대화 유지 관리가 완료되지 않았습니다. 기록은 유지되며 나중에 대화 관리에서 재시도할 수 있습니다."
+      "maintenanceDeferred": "일부 대화 유지 관리가 완료되지 않았습니다. 기록은 유지되며 나중에 대화 관리에서 재시도할 수 있습니다.",
+      "maintenanceBackupDiskFull": "데이터베이스를 백업할 공간이 부족하여 세션 자동 복구를 미뤘습니다. 저장 공간을 확보한 후 세션 관리에서 다시 시도하세요."
     },
     "launchErrors": {
       "guardianBudgetRepairFailed": "Codex에서 Guardian 예산 복구를 확인하지 못했습니다. 이 인스턴스의 Guardian 설정({{path}})을 확인한 후 다시 시도하세요.",
@@ -4655,6 +4675,7 @@
         "indexingProjects": "이전 프로젝트 색인 생성 중…",
         "noResults": "조건에 맞는 기록이 없습니다",
         "unpriced": "일부 사용량에 모델 가격이 없습니다",
+        "noModelPricing": "모델 가격이 없습니다",
         "costHelp": "모델 API 단가로 추정",
         "page": "{{page}}페이지"
       },
@@ -6031,7 +6052,9 @@
       "serverList": "서버",
       "serverListLead": "동기화 대상 선택(여러 개 선택 가능)",
       "serverCount": "{{count}}대",
-      "autoSyncBadge": "자동"
+      "autoSyncBadge": "자동",
+      "builtinOpenaiRelay": "기존 채팅 호환 (내장 openai 릴레이)",
+      "builtinOpenaiRelayHint": "서드파티 API Key 동기화 시 내장 openai 공급자를 유지하고 릴레이 URL을 가리켜 기존 채팅의 401 오류를 방지합니다. ChatGPT로 전환하면 자동으로 지워집니다."
     },
     "accounts": {
       "showRelayQuota": "중계 한도 표시",
@@ -8375,6 +8398,12 @@
     }
   },
   "codebuddyCli": {
+    "followTitle": "터미널 계정 연동",
+    "followHint": "선택 사항: 터미널에서 인수 없이 codebuddy를 실행하면 Cockpit에서 선택한 계정을 사용합니다. 인수가 있는 호출은 기존 CLI를 사용합니다. 언제든지 비활성화하여 후크를 제거할 수 있습니다.",
+    "followInstall": "터미널 계정 연동 활성화",
+    "followUninstall": "터미널 계정 연동 비활성화",
+    "followEnabled": "터미널 계정 연동이 활성화됨",
+    "followDisabled": "터미널 계정 연동이 비활성화됨",
     "launchTitle": "{{app}} 실행",
     "launchDesktop": "데스크톱 앱 실행",
     "recheck": "다시 확인",
@@ -10313,6 +10342,106 @@
       "fileOps": "파일 읽기/쓰기",
       "commands": "명령 실행",
       "subagents": "서브에이전트"
+    },
+    "tabs": {
+      "usage": "세션 사용량",
+      "calibration": "할당량 용량 보정"
+    },
+    "calibration": {
+      "scope": {
+        "tierLabel": "등급 범위",
+        "accountLabel": "계정",
+        "auto": "자동 (가장 활성화된 등급)",
+        "all": "전체 등급",
+        "allAccounts": "등급 내 모든 계정",
+        "resolved": "적용 범위: {{tier}}"
+      },
+      "filters": {
+        "sinceLabel": "사용자 지정 시작"
+      },
+      "actions": {
+        "toggleMask": "계정 이메일 가리기/표시",
+        "mask": "이메일 가리기",
+        "unmask": "이메일 표시"
+      },
+      "empty": {
+        "title": "아직 기록된 할당량 관측 내역이 없습니다",
+        "desc": "IDE를 사용하는 동안 Cockpit Tools에서 Antigravity 계정 할당량을 새로고침하면 소모율과 로컬 토큰 사용량을 연결해 추정할 수 있습니다."
+      },
+      "attribution": {
+        "attributed": "데스크톱 세션 소유 구간을 기준으로 계정별 토큰 비용을 정확히 귀속했습니다.",
+        "localPool": "이 기기의 전체 Antigravity 세션 로그를 합산합니다. 최고 정확도를 위해 실제로 할당량을 소모하는 등급으로 필터링하세요."
+      },
+      "confidence": {
+        "high": "높은 신뢰도",
+        "medium": "보통 신뢰도",
+        "low": "표본 부족",
+        "lowHint": "이 구간의 소모량이 적습니다(주간 {{weeklyDrop}}% / 5시간 {{h5Drop}}%). 주간 할당량을 15% 이상 소모할 때까지 정수 반올림 편차가 클 수 있습니다."
+      },
+      "era": {
+        "custom": "사용자 지정 구간",
+        "current": "주기 {{index}} (현재)",
+        "historical": "주기 {{index}}",
+        "now": "현재"
+      },
+      "kpi": {
+        "weeklyPool": "계정당 100% 주간 풀 추정 가치",
+        "projectedFrom5h": "5h×4 추정: {{usd}}",
+        "h5Pool": "계정당 100% 5시간 풀 추정 가치",
+        "ratio5hWeekly": "5시간 / 주간 소모 비율: {{ratio}}×",
+        "no5hRatio": "5시간 소모 표본 없음",
+        "windowSpend": "구간 사용액 및 할당량 감소",
+        "dropSummary": "주간 -{{weekly}}% · 5h -{{h5}}% · {{turns}}턴",
+        "cacheMix": "프롬프트 캐시 적중률 및 구성",
+        "mixObserved": "실측 비율 ({{tokens}})",
+        "mixFallback": "기준 비율 (캐시 90% / 입력 9% / 출력 1%)"
+      },
+      "sections": {
+        "modelCapacity": "모델별 등가 토큰 용량",
+        "modelCapacityHint": "시점별 공식 단가와 실제 캐시 구성을 반영한 가중 추정치",
+        "cycleHistory": "초기화 주기별 보정 기록",
+        "cycleCount": "{{count}}개 주기 감지됨",
+        "accounts": "계정 및 할당량 관측 내역",
+        "accountCount": "범위 내 {{count}}개 / 전체 {{total}}개"
+      },
+      "columns": {
+        "model": "모델",
+        "blendedRate": "가중 단가 $/1M",
+        "weeklyCapacity": "계정당 100% 주간",
+        "h5Capacity": "계정당 100% 5시간",
+        "remainingWeekly": "예상 잔여량 (범위 합계)",
+        "cycle": "주기",
+        "window": "시간 구간",
+        "drops": "주간 / 5시간 감소",
+        "geminiSpend": "Gemini API 환산액",
+        "weeklyUsd": "100% 주간 USD",
+        "h5Usd": "100% 5시간 USD",
+        "confidence": "신뢰도",
+        "account": "계정",
+        "tier": "등급",
+        "h5Remaining": "5시간 잔여",
+        "weeklyRemaining": "주간 잔여",
+        "resetAt": "주간 초기화",
+        "windowDrop": "구간 감소"
+      }
+    },
+    "forecast": {
+      "title": "Antigravity 할당량 예측",
+      "basis": "Pro 계정 · Gemini 4 Hydrogen 환산 토큰",
+      "assumptions": "현지 시간 기준으로 오늘을 제외한 최근 14일 동안 계정에 귀속할 수 있는 Gemini 사용량을 바탕으로 추정합니다. 수요는 균등하다고 가정하며, 각 할당량 기간에는 보고된 다음 초기화만 반영합니다.",
+      "demand": "예상 수요",
+      "covered": "예상 충당량",
+      "statusCovered": "확인된 할당량으로 충당 가능",
+      "statusUnknown": "향후 할당량 미확인",
+      "statusGap": "예상 부족량",
+      "todaySlots": "오늘의 시간대별 내역",
+      "needHistory": "수요와 충당량을 추정하려면 Pro 계정에 귀속할 수 있는 사용량과 두 할당량 기간의 변화 기록이 더 필요합니다.",
+      "needQuota": "Pro 계정의 현재 5시간 및 주간 할당량 측정값이 없습니다.",
+      "failed": "할당량 예측 데이터를 불러오지 못했습니다.",
+      "splits": "계정별 예상 분담량",
+      "resets": "보고된 초기화",
+      "missingAccounts": "일부 계정의 할당량 기간을 확인하지 못했습니다.",
+      "shortReset": "5시간 할당량 초기화"
     }
   },
   "t3code": {
@@ -10434,6 +10563,11 @@
       "modelsReady": "사용 가능 모델 · {{count}}",
       "authRequired": "인증 필요",
       "runtimePending": "T3 Code 설정 중",
+      "modelRefreshFailed": "모델 새로고침 실패",
+      "modelRefreshInterrupted": "T3 Code에서 모델 새로고침이 중단되었습니다. 다시 시도하세요.",
+      "modelRefreshTimedOut": "T3 Code 모델 새로고침 시간이 초과되었습니다. 다시 시도하세요.",
+      "modelRefreshRejected": "T3 Code가 모델 새로고침을 완료하지 못했습니다. 다시 시도하세요.",
+      "modelsUnverified": "모델 미확인",
       "runtimeNotFound": "{{app}} 없음",
       "runtimeError": "런타임 사용 불가",
       "runtimeExplicitPath": "T3 Code의 에이전트 제공자 설정에서 이 제공자의 사용자 지정 실행 경로를 확인하세요.",
@@ -10679,5 +10813,111 @@
     "tokensByType": "유형별 토큰",
     "uncachedInput": "비캐시 입력",
     "other": "기타"
+  },
+  "orca": {
+    "codexNative": {
+      "title": "Codex 공급자를 변경할까요?",
+      "reason": "Orca는 OpenAI를 통해 ChatGPT 계정과 한도를 동기화합니다.",
+      "customProvider": "사용자 지정 공급자",
+      "description": "기본 설정을 사용하는 Codex는 OpenAI로 전환됩니다. 기존 로그인은 유지됩니다.",
+      "addAction": "변경 후 추가",
+      "syncAction": "변경 후 동기화",
+      "remember": "Cockpit에서 Orca를 동기화할 때 자동으로 OpenAI 사용",
+      "configChanged": "저장 중 Codex 설정이 변경되었습니다. 다시 시도하세요.",
+      "updatedLaunchFailed": "Codex 설정을 변경했지만 Orca를 시작하지 못했습니다.",
+      "unconfirmed": "Codex 설정을 변경했지만 Orca에서 아직 계정을 확인하지 못했습니다."
+    },
+    "flowNotice": {
+      "title": "Orca 멀티 플랫폼 계정 연동 안내",
+      "desc": "Cockpit에 저장된 11개 플랫폼 계정을 외부 업로드 없이 로컬에서 재사용하며, Orca userData 아래에 격리된 프로필과 CLI 래퍼를 생성합니다.",
+      "isolation": "Orca는 계정 인터페이스를 통해 관리형 Antigravity, Codex, Claude Code 계정을 동기화합니다. 다른 에이전트는 자체 실행 설정을 사용합니다.",
+      "modes": "Orca의 기본 채팅 및 터미널 에이전트를 사용하거나 로컬 Codex 및 Claude Code 계정을 가져옵니다."
+    },
+    "overview": {
+      "searchPlaceholder": "플랫폼, 계정 또는 요금제 검색...",
+      "rpcConnected": "RPC 연결됨",
+      "noPlatformsAvailable": "일치하는 플랫폼 또는 연결된 계정이 없습니다",
+      "sharedCodebuddySlot": "CodeBuddy 공유 슬롯",
+      "sharedCodebuddySlotDesc": "Orca는 단일 codebuddy 슬롯을 공유하므로 글로벌 버전과 CN 버전 중 하나를 활성화하면 기본 항목이 전환됩니다.",
+      "activeTag": "활성화됨",
+      "useInOrca": "Orca에 적용",
+      "removeConfirmDesc": "Orca 연동 목록에서 {{name}} 항목을 제거할까요? Cockpit 원본 계정은 삭제되지 않습니다."
+    },
+    "modes": {
+      "nativeChat": "기본 채팅",
+      "acpChat": "ACP 채팅",
+      "terminalCli": "터미널 CLI"
+    },
+    "status": {
+      "isolatedCodex": "격리 로그인",
+      "isolatedCodexDesc": "Orca의 새 Codex 채팅과 터미널은 이 Cockpit 계정을 사용합니다. 여기서 기본 계정을 선택하세요.",
+      "liveActive": "실시간 적용됨",
+      "readyOnLaunch": "동기화 대기 중",
+      "standby": "대기 중",
+      "cliNotDetected": "CLI 미감지",
+      "cliNotDetectedDesc": "기본 경로에서 CLI 실행 파일을 찾지 못했습니다. 실행 설정에서 명령 경로를 지정하세요."
+    },
+    "nativeSettings": {
+      "sectionTitle": "Orca 워크스페이스 기본 설정",
+      "defaultSurface": "기본 에이전트 화면",
+      "defaultSurfaceDesc": "새 에이전트 세션을 채팅 패널과 터미널 탭 중 어디에서 열지 선택합니다.",
+      "surfaceChat": "채팅 패널",
+      "surfaceTerminal": "터미널 탭",
+      "defaultAgent": "기본 워크스페이스 에이전트",
+      "defaultAgentDesc": "새 워크스페이스를 열 때 우선 선택할 내장 에이전트입니다.",
+      "agentAuto": "Orca 기본값 따름"
+    },
+    "platformOrder": {
+      "button": "플랫폼 순서",
+      "title": "플랫폼 표시 순서",
+      "hint": "드래그하거나 화살표 버튼으로 11개 플랫폼 그룹 순서를 조정하세요.",
+      "saveFailed": "플랫폼 순서 저장 실패: {{error}}"
+    },
+    "runtimeModal": {
+      "shortButton": "실행 설정",
+      "title": "런타임 설정",
+      "commandPath": "사용자 지정 CLI / 실행 파일 경로",
+      "commandPathDesc": "비워 두면 공식 CLI 또는 Cockpit 격리 래퍼를 자동 감지합니다.",
+      "commandPathPlaceholder": "비워 두면 자동 감지",
+      "extraArgs": "추가 실행 인자",
+      "extraArgsDesc": "에이전트 실행 명령 끝에 공백으로 구분해 추가됩니다.",
+      "extraEnv": "추가 환경 변수",
+      "extraEnvDesc": "Cockpit 관리 인증 및 프록시 환경 변수 위에 병합됩니다.",
+      "addEnv": "변수 추가"
+    },
+    "localImport": {
+      "button": "Orca에서 가져오기",
+      "buttonDesc": "로컬 Orca의 codex-accounts 및 claude-profiles 폴더를 스캔하여 누락된 계정을 Cockpit으로 가져옵니다.",
+      "successSummary": "Orca 가져오기 완료: Codex +{{codex}}, Claude +{{claude}} (기존 {{skipped}}개 건너뜀).",
+      "allExisting": "로컬 Orca의 Codex/Claude 프로필 {{skipped}}개가 이미 Cockpit에 존재합니다.",
+      "empty": "로컬 Orca 데이터 폴더에서 가져올 수 있는 Codex 또는 Claude 프로필을 찾지 못했습니다."
+    },
+    "dashboard": {
+      "primaryAgent": "주 활성 에이전트",
+      "secondaryAgent": "보조 활성 에이전트",
+      "noActiveProviders": "활성화된 Orca 연동 없음",
+      "noMoreProviders": "추가 활성 에이전트 없음",
+      "manageProviders": "Orca 연동 관리"
+    },
+    "messages": {
+      "selectionNotConfirmed": "Orca가 대상 계정을 확인하지 못했습니다.",
+      "accountUnavailable": "이 Cockpit 계정을 찾을 수 없습니다.",
+      "bindingRemoved": "연결을 삭제했습니다.",
+      "appliedLive": "로컬 RPC를 통해 실행 중인 Orca에 즉시 반영했습니다.",
+      "restartRequired": "Orca 설정에 저장했습니다. 재시작하면 적용됩니다.",
+      "savedForNextLaunch": "연결을 Cockpit에 저장했습니다. Orca 연결 시 동기화됩니다.",
+      "restartBanner": "Orca가 실행 중이지만 RPC 즉시 반영이 완료되지 않았습니다. 최신 바인딩을 적용하려면 Orca를 재시작하세요.",
+      "launchedSuccess": "현재 연동 설정으로 Orca를 실행했습니다.",
+      "restartedSuccess": "Orca를 재시작하여 최신 연동 설정을 적용했습니다."
+    },
+    "usageStats": {
+      "scopeOrcaOnly": "Orca 폴더만",
+      "loadingTitle": "Orca 로컬 사용량 통계를 읽는 중…",
+      "emptyDesc": "선택한 기간에 로컬 세션 토큰 기록이 없습니다. Orca에서 에이전트 세션을 실행한 뒤 새로고침하세요.",
+      "notRunningTitle": "Orca가 현재 실행 중이 아닙니다",
+      "notRunningDesc": "Orca를 실행하고 에이전트 세션을 진행하면 다중 플랫폼 토큰과 참고 비용을 로컬에서 집계합니다.",
+      "startOrca": "Orca 실행",
+      "offlineCachedNotice": "마지막으로 스캔한 사용량 스냅샷을 표시하고 있습니다 ({{time}})."
+    }
   }
 }

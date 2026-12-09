@@ -906,6 +906,20 @@ fn windows_app_launch_signature(app: &str) -> Option<WindowsAppLaunchSignature> 
             ],
             supports_multi_instance: true,
         }),
+        "orca" => Some(WindowsAppLaunchSignature {
+            label: "Orca",
+            exe_names: &["Orca.exe", "orca.exe"],
+            command_names: &["orca"],
+            protocol_names: &["orca"],
+            display_keywords: &["orca", "stably"],
+            common_paths: &[
+                "Programs\\orca\\Orca.exe",
+                "Programs\\Orca\\Orca.exe",
+                "orca\\Orca.exe",
+                "Orca\\Orca.exe",
+            ],
+            supports_multi_instance: true,
+        }),
         "trae" => Some(WindowsAppLaunchSignature {
             label: "Trae",
             exe_names: &["Trae.exe"],
@@ -2403,6 +2417,7 @@ fn update_app_path_in_config(app: &str, path: &Path, expected_current: &str) {
             "qoder_cn" => &mut current.qoder_cn_app_path,
             "zcode" => &mut current.zcode_app_path,
             "t3code" => &mut current.t3code_app_path,
+            "orca" => &mut current.orca_app_path,
             "trae" => &mut current.trae_app_path,
             "trae_solo" => &mut current.trae_solo_app_path,
             "trae_cn" => &mut current.trae_cn_app_path,

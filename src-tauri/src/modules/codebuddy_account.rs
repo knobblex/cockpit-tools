@@ -647,13 +647,7 @@ async fn refresh_account_token_once(account_id: &str) -> Result<CodebuddyAccount
         let tags = account.tags.clone();
         let created_at = account.created_at;
         apply_payload(&mut account, payload);
-        if let Some(err) = quota_refresh_error {
-            account.quota_query_last_error = Some(err);
-            account.quota_query_last_error_at = Some(chrono::Utc::now().timestamp_millis());
-        } else {
-            account.quota_query_last_error = None;
-            account.quota_query_last_error_at = None;
-        }
+        account.record_quota_refresh_result(quota_refresh_error);
         account.tags = tags;
         account.created_at = created_at;
         let refreshed_at = now_ts();
@@ -721,6 +715,18 @@ pub fn remove_account(account_id: &str) -> Result<(), String> {
     index.accounts.retain(|item| item.id != account_id);
     save_account_index(&index)?;
     delete_account_file(account_id)?;
+    // Only clear the pointer when the deleted account is the exact one the
+    // pointer selected (region + id). Deleting the *other* region's current
+    // account must not disturb the user's terminal-follow selection.
+    if crate::modules::codebuddy_terminal_follow::pointer_points_to(
+        crate::modules::codebuddy_cli::Region::International,
+        account_id,
+    ) {
+        let _ = crate::modules::codebuddy_terminal_follow::sync_current_account(
+            crate::modules::codebuddy_cli::Region::International,
+            None,
+        );
+    }
     Ok(())
 }
 
@@ -1315,6 +1321,10 @@ pub fn sync_account_to_default_client(account_id: &str) -> Result<(), String> {
 }
 
 pub(crate) fn resolve_current_account_id(accounts: &[CodebuddyAccount]) -> Option<String> {
+    // Read-only resolution. The terminal-follow pointer is only written by
+    // explicit switch sites (inject_codebuddy_to_vscode) and deletion of the
+    // pointer-selected account, so page queries/tray reads can never overwrite
+    // the user's last explicit choice.
     crate::modules::provider_current_state::resolve_existing_current_account_id(
         "codebuddy",
         accounts.iter().map(|account| account.id.as_str()),
