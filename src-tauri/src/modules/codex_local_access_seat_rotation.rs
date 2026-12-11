@@ -724,7 +724,7 @@ pub async fn control_premium_seat_rotation(
     let forced_request = if action == "force_next" {
         Some((target_account_id.filter(|target| !target.trim().is_empty())
             .ok_or("强制切换需要明确指定目标成员")?,
-            confirmation.ok_or("强制切换需要确认来源成员、配置与额度窗口")?))
+            confirmation.ok_or("强制切换需要确认来源成员与配置")?))
     } else {
         if target_account_id.is_some() || confirmation.is_some() {
             return Err("仅强制切换可以指定目标成员与确认状态".into());
@@ -736,17 +736,17 @@ pub async fn control_premium_seat_rotation(
         let _lock = seat::coordinator_lock(&dir)?;
         let mut state = seat::load(&dir)?;
         let config = state.config.clone().ok_or("请先保存席位调换配置")?;
-        seat::worker::check_manual_next(&dir, &config, &state, seat_now())?;
-        if let Some((target, confirmation)) = forced_request {
-            seat::worker::check_force_confirmation(&state, target, confirmation, seat_now())?;
-        }
-        if !seat_rotation_selected(&seat_collection(&config).await?) {
-            return Err("请先保存「高级席位自动调换」转发策略".into());
+        if forced_request.is_none() {
+            seat::worker::check_manual_next(&dir, &config, &state, seat_now())?;
+            if !seat_rotation_selected(&seat_collection(&config).await?) {
+                return Err("请先保存「高级席位自动调换」转发策略".into());
+            }
         }
         let backend = PremiumSeatBackend {
             config: &config,
             api: tokio::sync::Mutex::new(None),
             refresh_admin: true,
+            forced: forced_request.is_some(),
         };
         let result = match forced_request {
             Some((target, confirmation)) => seat::worker::switch_next_forced(&dir, &config, &mut state, &backend, target, confirmation).await,
@@ -765,7 +765,7 @@ pub async fn control_premium_seat_rotation(
     if action == "pause" {
         // Separate persistent stop flag can be set while a worker owns its lock.
         if fs::read_to_string(seat_pause_path(&dir)).ok().as_deref() != Some("state_write_failed") {
-            write_string_atomic(&seat_pause_path(&dir), "paused")?;
+            write_string_atomic(&seat_pause_path(&dir), &format!("paused:{}", uuid::Uuid::new_v4()))?;
         }
         if let Ok(_lock) = seat::coordinator_lock(&dir) {
             let mut state = seat::load(&dir)?;
@@ -816,7 +816,7 @@ pub async fn control_premium_seat_rotation(
         return Ok(state);
     }
     let config = state.config.clone().ok_or("尚未配置席位调换")?;
-    let resume_check = if config.enabled {
+    let resume_check = if config.enabled || state.pending() {
         check_premium_seat_rotation(config.clone())
             .await
             .map(|_| ())
@@ -1008,6 +1008,7 @@ struct PremiumSeatBackend<'a> {
     config: &'a seat::Config,
     api: tokio::sync::Mutex<Option<seat::http::AdminApi>>,
     refresh_admin: bool,
+    forced: bool,
 }
 
 impl seat::worker::Backend for PremiumSeatBackend<'_> {
@@ -1070,10 +1071,11 @@ impl seat::worker::Backend for PremiumSeatBackend<'_> {
         &self,
         id: &str,
         remaining: Duration,
+        pause: &seat::worker::PauseGuard,
     ) -> Result<(seat::QuotaEvidence, Option<i64>), seat::QuotaReadError> {
         let deadline = tokio::time::Instant::now() + remaining;
         loop {
-            if seat_pause_path(&seat_dir()?).exists() {
+            if pause.requested(&seat_dir()?) {
                 return Ok((seat::QuotaEvidence::Unknown, None));
             }
             let result = seat_fresh_quota(self.config, id).await;
@@ -1089,13 +1091,25 @@ impl seat::worker::Backend for PremiumSeatBackend<'_> {
         seat_business_probe(self.config, id).await
     }
     async fn swap(&self, op: &seat::Operation) -> Result<(), String> {
-        // A request may have started draining before the user changed policy.
-        // Reconcile already-submitted operations, but do not start another swap.
-        self.check_rotation_policy().await?;
-        // Re-read the local identities at the final mutation boundary too.
+        if self.forced {
+            let members = self.candidates().await?;
+            if !members.contains(&op.source_account_id) || !members.contains(&op.target_account_id) {
+                return Err("确认的来源或目标成员已离开有效账号池".into());
+            }
+        } else {
+            self.check_rotation_policy().await?;
+        }
+        // Re-read both confirmed identities at the final mutation boundary.
         seat_team_member_account(self.config, &self.config.admin_account_id)?;
-        seat_team_member_account(self.config, &op.source_account_id)?;
-        seat_team_member_account(self.config, &op.target_account_id)?;
+        for (id, user) in [
+            (&op.source_account_id, &op.source_user_id),
+            (&op.target_account_id, &op.target_user_id),
+        ] {
+            let account = seat_team_member_account(self.config, id)?;
+            if account.user_id.as_ref() != Some(user) || !native_eligible(&account) {
+                return Err("确认的席位成员身份或授权已变化".into());
+            }
+        }
         self.api
             .lock()
             .await
@@ -1130,6 +1144,7 @@ async fn premium_seat_step(
         config,
         api: tokio::sync::Mutex::new(None),
         refresh_admin: seat::worker::can_refresh_admin(state),
+        forced: false,
     };
     seat::worker::step(dir, config, state, &backend).await
 }

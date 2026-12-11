@@ -11,6 +11,8 @@ import "./CodexPremiumSeatRotationControl.css";
 const empty: PremiumSeatConfig = { enabled: false, workspaceId: "", adminAccountId: "", apiKeyId: "", useApiKeyPool: true, memberAccountIds: [], probeModel: "" };
 const poolDraft = (config: PremiumSeatConfig | null) => ({ ...(config ?? empty), useApiKeyPool: true, memberAccountIds: [] });
 const ordinaryKey = (key: CodexLocalAccessApiKey) => key.enabled && key.providerGateway == null && key.modelRouting == null;
+const hasUnresolvedOperation = (state: PremiumSeatState | null) =>
+  Boolean(state?.operation && !state.operation.verifiedAt && !state.operation.resolvedWithoutSwap);
 const phases: Record<PremiumSeatState["phase"], string> = {
   idle: "等待核对 / 等待候选", ready: "已验证，按请求切换", draining: "等待在途请求结束",
   submitted: "已提交，正在核对", verifying: "验证目标成员", needs_attention: "需要处理",
@@ -28,7 +30,9 @@ export function CodexPremiumSeatRotationControl({ accounts, collection }: {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const [forceTarget, setForceTarget] = useState<{ id: string; resetAt: number; holderId: string; revision: number } | null>(null);
+  const [forceTarget, setForceTarget] = useState<{
+    id: string; holderId: string; revision: number; cachedHolderId: string | null;
+  } | null>(null);
   const formId = useId();
   const pending = useRef(false);
   const dirty = useRef(false);
@@ -81,10 +85,6 @@ export function CodexPremiumSeatRotationControl({ accounts, collection }: {
   const candidates = poolMembers(draft);
   const savedMembers = state?.config ? poolMembers(state.config)
     .filter((account) => state.config!.useApiKeyPool || state.config!.memberAccountIds.includes(account.id)) : [];
-  const quotaWindows = savedMembers.flatMap((account) => {
-    const resetAt = state?.exhaustedUntil[account.id];
-    return resetAt && Number.isFinite(resetAt) && resetAt > 0 ? [{ account, resetAt }] : [];
-  });
   const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const resetTime = (at: number) => new Date(at * 1000).toLocaleString();
   const eligibilityReason = (config: PremiumSeatConfig) => {
@@ -100,18 +100,20 @@ export function CodexPremiumSeatRotationControl({ accounts, collection }: {
   const savedEligibilityReason = state?.config ? eligibilityReason(state.config) : "请先保存席位调换配置";
   const display = (id: string | null | undefined) => accounts.find((a) => a.id === id)?.email ?? id ?? "—";
   const native = collection?.gatewayMode === "native" && collection.enabled;
-  const unresolved = Boolean(state?.operation && !state.operation.verifiedAt && !state.operation.resolvedWithoutSwap);
+  const unresolved = hasUnresolvedOperation(state);
   const edit = (next: Partial<PremiumSeatConfig>) => {
     if (pending.current || !loaded || unresolved) return;
-    dirty.current = true; setDraft((old) => ({ ...old, ...next })); setNotice(""); setForceTarget(null);
+    dirty.current = true; setDraft((old) => ({ ...old, ...next })); setNotice("");
   };
-  const run = async (work: () => Promise<PremiumSeatState>, saved = false) => {
+  const run = async (work: () => Promise<PremiumSeatState | void>, saved = false) => {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError(""); setNotice(""); setForceTarget(null);
     try {
       const next = await work();
+      if (!next) return;
       if (saved) { dirty.current = false; setDraft(poolDraft(next.config)); }
-      setState(next); setNotice(next.message ?? "配置已保存。");
+      setState(next);
+      if (saved && !next.message) setNotice("配置已保存。");
     } catch (e) { setError(String(e)); }
     finally { pending.current = false; setBusy(false); }
   };
@@ -124,18 +126,36 @@ export function CodexPremiumSeatRotationControl({ accounts, collection }: {
   const statusTone = loadStatus === "error" || (selected || unresolved) && state?.phase === "needs_attention" ? "error" : selected && enabled && !state?.paused ? "success" : "muted";
   const statusLabel = loadStatus === "loading" ? "加载中" : loadStatus === "error" ? "读取失败" : enabled && !selected && !unresolved ? "未选用此策略" : state?.paused ? "已暂停" : enabled ? phases[state!.phase] : "未启用";
   const savedKey = collection?.apiKeys.find((k) => k.id === state?.config?.apiKeyId);
-  const nextDisabledReason = busy ? "正在处理席位操作" : !loaded ? (loadStatus === "error" ? "请先重新加载席位状态" : "正在加载配置")
-    : dirty.current ? "请先保存配置修改" : !native ? "请先启用原生 Rust API 网关"
-    : !selected ? "请先保存「高级席位自动调换」转发策略"
-    : !enabled ? "请先保存并启用席位调换配置" : unresolved ? "请先核对未完成的席位操作"
-    : savedEligibilityReason || (state?.paused ? "请先重新核对并恢复" : state?.phase !== "ready" ? "等待当前高级成员验证通过" : "");
+  const switchDisabledReason = busy ? "正在处理席位操作" : !loaded ? (loadStatus === "error" ? "请先重新加载席位状态" : "正在加载配置")
+    : !native ? "请先启用原生 Rust API 网关"
+    : unresolved ? "请先核对未完成的席位操作" : savedEligibilityReason;
+  const nextDisabledReason = switchDisabledReason || (dirty.current ? "请先保存配置修改" : !selected ? "请先保存「高级席位自动调换」转发策略"
+    : !enabled ? "请先保存并启用席位调换配置" : state?.paused ? "请先重新核对并恢复"
+    : state?.phase !== "ready" ? "等待当前高级成员验证通过" : "");
   const pauseDisabled = busy || !loaded || (!enabled && !unresolved) || Boolean(state?.paused);
   const resumeDisabled = busy || !loaded || !state?.paused || (!unresolved && (!enabled || Boolean(savedEligibilityReason)));
-  const forceDisabledReason = () => nextDisabledReason || (!forceTarget || !state?.holderAccountId
-    || forceTarget.holderId !== state.holderAccountId || forceTarget.revision !== state.revision
-    || forceTarget.id === state.holderAccountId || !savedMembers.some((account) => account.id === forceTarget.id)
-    || state.exhaustedUntil[forceTarget.id] !== forceTarget.resetAt || forceTarget.resetAt * 1000 <= Date.now()
-    ? "成员或额度窗口已变化，请取消后重新核对" : "");
+  const selectForceTarget = (id: string) => {
+    if (switchDisabledReason || !state?.config) return;
+    const config = state.config;
+    void run(async () => {
+      const checked = await checkPremiumSeat(config);
+      if (checked.revision !== state.revision || !checked.config || hasUnresolvedOperation(checked)) {
+        throw new Error("席位配置或操作已变化，请刷新后重新选择成员");
+      }
+      const holderId = checked.holderAccountId;
+      if (!holderId) throw new Error("未能确认当前持席成员，请重新核对");
+      if (holderId === id) {
+        setNotice(`已核对，${display(id)} 已持有高级席位。`);
+        return;
+      }
+      setForceTarget({ id, holderId, revision: checked.revision, cachedHolderId: state.holderAccountId });
+    });
+  };
+  const confirmationDisabledReason = switchDisabledReason || (forceTarget && (
+    forceTarget.revision !== state?.revision
+    || (state.holderAccountId !== forceTarget.cachedHolderId && state.holderAccountId !== forceTarget.holderId)
+    || !savedMembers.some((account) => account.id === forceTarget.id) || !savedMembers.some((account) => account.id === forceTarget.holderId)
+  ) ? "持席成员、目标或配置已变化，请重新选择成员" : "");
   // Loading saved state still runs above so removing the last team cannot hide recovery.
   if (!teamAccounts.length && !state?.config && !unresolved && !error && !loadError) return null;
   return <section className="codex-api-service-panel premium-seat-control" aria-busy={busy || loadStatus === "loading"}>
@@ -162,32 +182,32 @@ export function CodexPremiumSeatRotationControl({ accounts, collection }: {
       <div><dt><ShieldCheck size={13} />关联账号池</dt><dd>{savedKey?.label ?? "尚未配置"}</dd></div>
       <div><dt><Clock3 size={13} />{state?.validatedAt && !unresolved ? "下次额度检查" : "下次核对"}</dt><dd>{state?.nextCheckAt ? new Date(state.nextCheckAt * 1000).toLocaleString() : "—"}</dd></div>
     </dl>
-    {quotaWindows.length > 0 && <div className="premium-seat-quota-windows">
-      <div className="premium-seat-section-heading"><h3><Clock3 size={14} />已知额度重置时间</h3><span className="premium-seat-hint">本地时间 · {localTimeZone}</span></div>
-      <p className="premium-seat-hint">历史耗尽记录；时间到达不代表额度已恢复，普通切换仍需实时确认。</p>
-      <ul className="premium-seat-quota-list">{quotaWindows.map(({ account, resetAt }) => {
-        const waiting = resetAt * 1000 > Date.now();
+    {savedMembers.length > 0 && <div className="premium-seat-quota-windows">
+      <div className="premium-seat-section-heading"><h3><Users size={14} />已保存账号池的席位成员</h3><span className="premium-seat-hint">本地时间 · {localTimeZone}</span></div>
+      <ul className="premium-seat-quota-list">{savedMembers.map((account) => {
+        const resetAt = state?.exhaustedUntil[account.id];
         const holder = state?.holderAccountId === account.id;
         return <li key={account.id}>
           <div className="premium-seat-quota-member"><strong>{account.email}</strong>
-            <span><time dateTime={new Date(resetAt * 1000).toISOString()}>{resetTime(resetAt)}</time> · {waiting ? "尚未到重置时间" : "已到时间，待实时确认"}{holder ? " · 当前持席" : ""}</span></div>
-          {waiting && !holder && <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(nextDisabledReason) || !state?.holderAccountId}
-            title={nextDisabledReason || "仅为此成员跳过历史额度窗口限制，确认后尝试调换"}
-            onClick={() => { if (!nextDisabledReason && !pending.current && state?.holderAccountId && resetAt * 1000 > Date.now()) {
-              setForceTarget({ id: account.id, resetAt, holderId: state.holderAccountId, revision: state.revision });
-            } }}><SkipForward size={14} />强制切换</button>}
+            {holder && <span>当前持席</span>}
+            {resetAt && Number.isFinite(resetAt) && resetAt > 0 ? <span>额度重置时间 <time dateTime={new Date(resetAt * 1000).toISOString()}>{resetTime(resetAt)}</time> · {resetAt * 1000 > Date.now() ? "尚未到重置时间" : "已到时间，待实时确认"}</span> : null}
+          </div>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={Boolean(switchDisabledReason)}
+            aria-label={`${holder ? "核对并切换" : "强制切换"}到 ${account.email}`}
+            title={switchDisabledReason || `核对当前持席成员，确认后将席位调换给 ${account.email}`}
+            onClick={() => selectForceTarget(account.id)}><SkipForward size={14} />{holder ? "核对并切换" : "强制切换"}</button>
         </li>;
       })}</ul>
     </div>}
     {forceTarget && <div className="premium-seat-force-confirm" role="group" aria-label="确认强制切换">
       <h3><CircleAlert size={14} />确认强制切换</h3>
-      <p>将高级席位从 {display(forceTarget.holderId)} 调换给 {display(forceTarget.id)}，仅本次跳过该成员记录至 {resetTime(forceTarget.resetAt)}（{localTimeZone}）的额度窗口限制。</p>
-      <p>这会改变两位成员在工作区及其他客户端的权益，不保证额度恢复。授权、席位和安全间隔检查仍生效；调换后若额度或定向探测验证失败，将暂停处理，不会发布新成员路由。</p>
-      {forceDisabledReason() && <p role="status">{forceDisabledReason()}</p>}
+      <p>将高级席位从 {display(forceTarget.holderId)} 调换给 {display(forceTarget.id)}。</p>
+      <p>两位成员在整个工作区的席位权益会随之改变。调换不保证额度恢复，目标成员需要通过额度和定向探测验证才可用于高级席位路由。</p>
+      {confirmationDisabledReason && <p role="status">{confirmationDisabledReason}</p>}
       <div className="premium-seat-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => setForceTarget(null)}>取消</button>
-        <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(forceDisabledReason())}
-          onClick={() => { if (!forceDisabledReason()) void run(() => controlPremiumSeat("force_next", forceTarget.id,
-            { holderAccountId: forceTarget.holderId, revision: forceTarget.revision, resetAt: forceTarget.resetAt })); }}>确认强制切换</button></div>
+        <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(confirmationDisabledReason)}
+          onClick={() => { if (!confirmationDisabledReason) void run(() => controlPremiumSeat("force_next", forceTarget.id,
+            { holderAccountId: forceTarget.holderId, revision: forceTarget.revision })); }}>确认强制切换</button></div>
     </div>}
     {!native && <div className="premium-seat-callout" role="status"><CircleAlert size={14} /><span>启用原生 Rust API 网关后，可核对并启用自动调换。</span></div>}
     {state?.config && savedEligibilityReason && <div className="premium-seat-callout" role="status"><CircleAlert size={14} /><span>{savedEligibilityReason}已有配置和操作记录仍保留，可暂停或核对；未决操作结束后可关闭。</span></div>}
@@ -240,7 +260,8 @@ export function CodexPremiumSeatRotationControl({ accounts, collection }: {
       </fieldset>
     </div>
     {state?.operation && <div className="premium-seat-operation"><span>最近调换</span><div>{display(state.operation.sourceAccountId)}<ArrowRight size={13} />{display(state.operation.targetAccountId)}</div><small>操作 ID：{state.operation.id}</small></div>}
-    {(state?.message || notice) && <p className="premium-seat-feedback" role="status">{state?.message || notice}</p>}
+    {state?.message && <p className="premium-seat-feedback" role="status">{state.message}</p>}
+    {notice && <p className="premium-seat-feedback" role="status">{notice}</p>}
     {unresolved && <div className="premium-seat-callout"><CircleAlert size={14} /><span>未决操作期间不能修改配置。重新核对先查询远端；只有资格满足时才继续验证和恢复，否则保持暂停。若仍为原分配，等待核对期结束后可确认结束该操作。</span></div>}
     {(enabled || unresolved) && <div className="premium-seat-actions premium-seat-runtime-actions">
       <button type="button" className="btn btn-secondary btn-sm" disabled={pauseDisabled} onClick={() => { if (!pauseDisabled) void run(() => controlPremiumSeat("pause")); }}><Pause size={14} />暂停调换</button>

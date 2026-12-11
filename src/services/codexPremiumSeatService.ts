@@ -46,7 +46,6 @@ export const configurePremiumSeat = (config: PremiumSeatConfig) => invoke<Premiu
 export interface PremiumSeatForceConfirmation {
   holderAccountId: string;
   revision: number;
-  resetAt: number;
 }
 export const controlPremiumSeat = (action: "pause" | "resume" | "resolve_unapplied" | "next" | "force_next", targetAccountId?: string,
   confirmation?: PremiumSeatForceConfirmation) =>

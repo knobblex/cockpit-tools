@@ -464,11 +464,10 @@ fn ready_state() -> State {
     }
 }
 
-fn force_confirmation(state: &State, target: &str) -> ForceSwitchConfirmation {
+fn force_confirmation(state: &State, holder: &str) -> ForceSwitchConfirmation {
     ForceSwitchConfirmation {
-        holder_account_id: state.holder_account_id.clone().unwrap_or_default(),
+        holder_account_id: holder.into(),
         revision: state.revision,
-        reset_at: state.exhausted_until.get(target).copied().unwrap_or_default(),
     }
 }
 
@@ -479,7 +478,7 @@ async fn confirmed_force_next(
     mock: &Mock,
     target: &str,
 ) -> Result<(), String> {
-    let confirmation = force_confirmation(state, target);
+    let confirmation = force_confirmation(state, state.holder_account_id.as_deref().unwrap());
     worker::switch_next_forced(dir, config, state, mock, target, &confirmation).await
 }
 
@@ -734,44 +733,48 @@ async fn pending_recovery_rejects_a_second_premium_member_added_to_the_pool() {
 }
 
 #[tokio::test]
-async fn stale_force_confirmation_is_rejected_before_any_remote_access_or_state_change() {
-    for change in ["holder", "missing_holder", "revision", "reset", "missing_reset", "expired"] {
+async fn invalid_force_confirmation_is_rejected_before_remote_access_or_state_change() {
+    for (holder, target, change_revision) in [
+        ("a", "b", true),
+        ("", "b", false),
+        ("a", "", false),
+        ("a", "a", false),
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let mock = Mock::new(dir.path());
         let mut state = ready_state();
-        state.exhausted_until.insert("b".into(), 9000);
-        let confirmation = force_confirmation(&state, "b");
-        match change {
-            "holder" => state.holder_account_id = Some("c".into()),
-            "missing_holder" => state.holder_account_id = None,
-            "revision" => state.revision += 1,
-            "reset" => { state.exhausted_until.insert("b".into(), 10000); }
-            "missing_reset" => { state.exhausted_until.remove("b"); }
-            "expired" => mock.now.store(9000, Ordering::SeqCst),
-            _ => unreachable!(),
+        let confirmation = force_confirmation(&state, holder);
+        if change_revision {
+            state.revision += 1;
         }
         let before = serde_json::to_value(&state).unwrap();
         let config = state.config.clone().unwrap();
-        let result = worker::switch_next_forced(dir.path(), &config, &mut state, &mock, "b", &confirmation).await;
-        assert!(result.unwrap_err().contains("重新确认"), "{change}");
-        assert_eq!(mock.posts.load(Ordering::SeqCst), 0, "{change}");
-        assert_eq!(mock.snapshot_reads.load(Ordering::SeqCst), 0, "{change}");
-        assert_eq!(mock.quota_reads.load(Ordering::SeqCst), 0, "{change}");
-        assert_eq!(mock.scope_checks.load(Ordering::SeqCst), 0, "{change}");
+        let result = worker::switch_next_forced(
+            dir.path(),
+            &config,
+            &mut state,
+            &mock,
+            target,
+            &confirmation,
+        )
+        .await;
+        assert!(result.is_err());
+        assert_eq!(mock.posts.load(Ordering::SeqCst), 0);
+        assert_eq!(mock.snapshot_reads.load(Ordering::SeqCst), 0);
+        assert_eq!(mock.quota_reads.load(Ordering::SeqCst), 0);
+        assert_eq!(mock.scope_checks.load(Ordering::SeqCst), 0);
         assert!(mock.probes.lock().unwrap().is_empty());
-        assert_eq!(serde_json::to_value(&state).unwrap(), before, "{change}");
+        assert_eq!(serde_json::to_value(&state).unwrap(), before);
     }
 }
 
 #[test]
-fn force_confirmation_wire_requires_the_exact_camel_case_snapshot() {
-    let value = serde_json::json!({ "holderAccountId": "a", "revision": 0, "resetAt": 9000 });
+fn force_confirmation_requires_only_the_confirmed_holder_and_revision() {
+    let value = serde_json::json!({ "holderAccountId": "a", "revision": 0 });
     let confirmation: ForceSwitchConfirmation = serde_json::from_value(value.clone()).unwrap();
-    let mut state = ready_state();
-    state.exhausted_until.insert("b".into(), 9000);
-    worker::check_force_confirmation(&state, "b", &confirmation, 1000).unwrap();
+    worker::check_force_confirmation(&ready_state(), "b", &confirmation).unwrap();
     assert_eq!(serde_json::to_value(confirmation).unwrap(), value);
-    for field in ["holderAccountId", "revision", "resetAt"] {
+    for field in ["holderAccountId", "revision"] {
         let mut missing = value.clone();
         missing.as_object_mut().unwrap().remove(field);
         assert!(serde_json::from_value::<ForceSwitchConfirmation>(missing).is_err());
@@ -782,53 +785,72 @@ fn force_confirmation_wire_requires_the_exact_camel_case_snapshot() {
 }
 
 #[tokio::test]
-async fn forced_next_pins_one_unreset_member_and_only_clears_verified_target_cooldown() {
-    let dir = tempfile::tempdir().unwrap();
-    let mock = Mock::new(dir.path());
-    mock.source_available.store(true, Ordering::SeqCst);
-    *mock.pool.lock().unwrap() = vec!["a".into(), "c".into(), "b".into()];
-    let mut state = ready_state();
-    state.exhausted_until.insert("b".into(), 9000);
-    state.exhausted_until.insert("c".into(), 9500);
-    let config = state.config.clone().unwrap();
-    confirmed_force_next(dir.path(), &config, &mut state, &mock, "b")
-        .await.unwrap();
-    assert_eq!(mock.posts.load(Ordering::SeqCst), 1);
-    assert_eq!(state.holder_account_id.as_deref(), Some("b"));
-    assert_eq!(*mock.probes.lock().unwrap(), ["b"]);
-    assert!(!state.exhausted_until.contains_key("b"));
-    assert_eq!(state.exhausted_until.get("c"), Some(&9500));
-    assert!(state.allows(Some("key"), "b", false, 1000));
-}
-
-#[tokio::test]
-async fn forced_next_rejects_stale_or_missing_cooldown_and_never_targets_the_holder() {
-    for (target, reset) in [("b", None), ("b", Some(1000)), ("a", Some(9000)), ("", Some(9000))] {
+async fn forced_next_pins_the_chosen_member_regardless_of_quota_window() {
+    for reset in [None, Some(999), Some(1000), Some(9000)] {
         let dir = tempfile::tempdir().unwrap();
         let mock = Mock::new(dir.path());
+        mock.source_available.store(true, Ordering::SeqCst);
+        *mock.pool.lock().unwrap() = vec!["a".into(), "c".into(), "b".into()];
         let mut state = ready_state();
-        if let Some(reset) = reset { state.exhausted_until.insert(target.into(), reset); }
+        state.config.as_mut().unwrap().use_api_key_pool = true;
+        if let Some(at) = reset {
+            state.exhausted_until.insert("b".into(), at);
+        }
+        state.exhausted_until.insert("former_member".into(), 9500);
         let config = state.config.clone().unwrap();
-        assert!(confirmed_force_next(dir.path(), &config, &mut state, &mock, target)
-            .await.is_err());
-        assert_eq!(mock.posts.load(Ordering::SeqCst), 0);
-        assert_eq!(mock.snapshot_reads.load(Ordering::SeqCst), 0);
-        assert!(state.allows(Some("key"), "a", false, 1000));
+        confirmed_force_next(dir.path(), &config, &mut state, &mock, "b")
+            .await
+            .unwrap();
+        assert_eq!(mock.posts.load(Ordering::SeqCst), 1, "{reset:?}");
+        assert_eq!(state.holder_account_id.as_deref(), Some("b"));
+        assert_eq!(*mock.probes.lock().unwrap(), ["b"]);
+        assert!(!state.exhausted_until.contains_key("b"));
+        assert_eq!(state.exhausted_until.get("former_member"), Some(&9500));
+        assert!(state.allows(Some("key"), "b", false, 1000));
     }
 }
 
 #[tokio::test]
-async fn forced_next_does_not_fall_back_after_target_query_failure_or_ineligibility() {
-    for condition in ["quota", "trial", "outside_pool", "revoked_before_submit"] {
+async fn forced_next_rechecks_the_confirmed_holder_against_the_remote_seat() {
+    let dir = tempfile::tempdir().unwrap();
+    let mock = Mock::new(dir.path());
+    let mut state = ready_state();
+    let config = state.config.clone().unwrap();
+    let confirmation = force_confirmation(&state, "a");
+    *mock.pool.lock().unwrap() = vec!["a".into(), "b".into(), "c".into()];
+    mock.after.store(true, Ordering::SeqCst); // Another admin moved the seat to b.
+    let result =
+        worker::switch_next_forced(dir.path(), &config, &mut state, &mock, "c", &confirmation)
+            .await;
+    assert!(result.is_err());
+    assert!(mock.snapshot_reads.load(Ordering::SeqCst) > 0);
+    assert_eq!(mock.posts.load(Ordering::SeqCst), 0);
+    assert!(mock.probes.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn forced_next_does_not_fall_back_after_target_ineligibility_or_authorization_failure() {
+    for condition in [
+        "permission",
+        "trial",
+        "outside_pool",
+        "revoked_before_submit",
+        "write_failed",
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let mock = Mock::new(dir.path());
         mock.source_available.store(true, Ordering::SeqCst);
         mock.pool.lock().unwrap().push("c".into());
         match condition {
-            "quota" => mock.target_quota_error.store(true, Ordering::SeqCst),
+            "permission" => mock.permission.store(false, Ordering::SeqCst),
+            "write_failed" => {
+                std::fs::write(worker::pause_path(dir.path()), "state_write_failed").unwrap()
+            }
             "trial" => mock.target_trial.store(true, Ordering::SeqCst),
             "outside_pool" => mock.pool.lock().unwrap().retain(|id| id != "b"),
-            "revoked_before_submit" => mock.remove_target_on_final_check.store(true, Ordering::SeqCst),
+            "revoked_before_submit" => mock
+                .remove_target_on_final_check
+                .store(true, Ordering::SeqCst),
             _ => unreachable!(),
         }
         let mut state = ready_state();
@@ -843,12 +865,16 @@ async fn forced_next_does_not_fall_back_after_target_query_failure_or_ineligibil
 
 #[tokio::test]
 async fn forced_next_requires_post_swap_quota_and_probe_before_publication() {
-    for condition in ["quota", "probe"] {
+    for condition in ["quota", "quota_read_error", "probe"] {
         let dir = tempfile::tempdir().unwrap();
         let mock = Mock::new(dir.path());
         mock.source_available.store(true, Ordering::SeqCst);
-        mock.target_available.store(condition != "quota", Ordering::SeqCst);
-        mock.probe_error.store(condition == "probe", Ordering::SeqCst);
+        mock.target_available
+            .store(condition != "quota", Ordering::SeqCst);
+        mock.target_quota_error
+            .store(condition == "quota_read_error", Ordering::SeqCst);
+        mock.probe_error
+            .store(condition == "probe", Ordering::SeqCst);
         let mut state = ready_state();
         state.exhausted_until.insert("b".into(), 9000);
         let config = state.config.clone().unwrap();
@@ -858,8 +884,22 @@ async fn forced_next_requires_post_swap_quota_and_probe_before_publication() {
         assert!(state.pending());
         assert!(!state.allows(Some("key"), "b", false, 1000));
         assert_eq!(state.exhausted_until.get("b"), Some(&9000));
-        assert!(confirmed_force_next(dir.path(), &config, &mut state, &mock, "b").await.is_err());
+        let operation_id = state.operation.as_ref().unwrap().id.clone();
+        let reads = mock.snapshot_reads.load(Ordering::SeqCst);
+        let confirmation = force_confirmation(&state, "b");
+        assert!(worker::switch_next_forced(
+            dir.path(),
+            &config,
+            &mut state,
+            &mock,
+            "a",
+            &confirmation
+        )
+        .await
+        .is_err());
         assert_eq!(mock.posts.load(Ordering::SeqCst), 1);
+        assert_eq!(mock.snapshot_reads.load(Ordering::SeqCst), reads);
+        assert_eq!(state.operation.as_ref().unwrap().id, operation_id);
     }
 }
 
@@ -884,47 +924,81 @@ async fn ordinary_manual_and_automatic_switches_keep_the_unreset_gate() {
 }
 
 #[tokio::test]
-async fn forced_next_preserves_manual_prerequisites_and_minimum_interval() {
-    for condition in ["disabled", "paused", "unverified", "pause_file", "minimum_interval"] {
+async fn forced_next_uses_the_remote_holder_when_automatic_rotation_is_inactive() {
+    for condition in [
+        "disabled",
+        "paused",
+        "unverified",
+        "other_policy",
+        "outdated_holder",
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let mock = Mock::new(dir.path());
         let mut state = ready_state();
-        if condition == "minimum_interval" {
-            mock.source_available.store(true, Ordering::SeqCst);
-            let config = state.config.clone().unwrap();
-            worker::switch_next(dir.path(), &config, &mut state, &mock).await.unwrap();
-            state.exhausted_until.insert("a".into(), 9000);
-        } else {
-            state.exhausted_until.insert("b".into(), 9000);
-            match condition {
-                "disabled" => state.config.as_mut().unwrap().enabled = false,
-                "paused" => state.paused = true,
-                "unverified" => state.phase = Phase::Idle,
-                "pause_file" => std::fs::write(worker::pause_path(dir.path()), "paused").unwrap(),
-                _ => unreachable!(),
+        match condition {
+            "disabled" => {
+                state.config.as_mut().unwrap().enabled = false;
+                state.phase = Phase::Idle;
+                state.holder_account_id = None;
+                state.holder_user_id = None;
+                state.validated_at = None;
             }
+            "paused" => {
+                state.paused = true;
+                std::fs::write(worker::pause_path(dir.path()), "paused").unwrap();
+            }
+            "unverified" => {
+                state.phase = Phase::NeedsAttention;
+                state.validated_at = None;
+            }
+            "other_policy" => mock.rotation_selected.store(false, Ordering::SeqCst),
+            "outdated_holder" => {
+                state.holder_account_id = Some("b".into());
+                state.holder_user_id = Some("ub".into());
+            }
+            _ => unreachable!(),
         }
-        let posts = mock.posts.load(Ordering::SeqCst);
         let config = state.config.clone().unwrap();
-        let target = if condition == "minimum_interval" { "a" } else { "b" };
-        assert!(confirmed_force_next(dir.path(), &config, &mut state, &mock, target).await.is_err(), "{condition}");
-        assert_eq!(mock.posts.load(Ordering::SeqCst), posts);
+        let confirmation = force_confirmation(&state, "a");
+        worker::switch_next_forced(dir.path(), &config, &mut state, &mock, "b", &confirmation)
+            .await
+            .unwrap();
+        assert_eq!(mock.posts.load(Ordering::SeqCst), 1, "{condition}");
+        assert_eq!(state.holder_account_id.as_deref(), Some("b"), "{condition}");
+        assert_eq!(*mock.probes.lock().unwrap(), ["b"]);
+        assert!(!state.pending());
+        assert_eq!(state.config.as_ref(), Some(&config));
+        assert_eq!(state.paused, condition == "paused");
     }
 }
 
 #[tokio::test]
-async fn forced_next_cannot_bypass_rapid_exhaustion_protection() {
+async fn forced_next_can_immediately_switch_back_after_an_exhaustion_swap() {
     let dir = tempfile::tempdir().unwrap();
     let mock = Mock::new(dir.path());
     let mut state = state();
     run(&mock, &mut state).await.unwrap();
-    mock.now.store(1000 + MIN_SWAP_INTERVAL_SECS, Ordering::SeqCst);
+    assert_eq!(state.holder_account_id.as_deref(), Some("b"));
+    assert_eq!(
+        state.operation.as_ref().unwrap().exhaustion_triggered,
+        Some(true)
+    );
+
+    // The new holder b is exhausted too. Both local interval guards are active.
     mock.target_available.store(false, Ordering::SeqCst);
+    mock.source_available.store(true, Ordering::SeqCst);
     let config = state.config.clone().unwrap();
-    confirmed_force_next(dir.path(), &config, &mut state, &mock, "a").await.unwrap();
-    assert!(state.paused);
-    assert_eq!(mock.posts.load(Ordering::SeqCst), 1);
-    assert!(state.message.as_deref().unwrap().contains("避免循环"));
+    confirmed_force_next(dir.path(), &config, &mut state, &mock, "a")
+        .await
+        .unwrap();
+    assert_eq!(mock.posts.load(Ordering::SeqCst), 2);
+    assert_eq!(state.holder_account_id.as_deref(), Some("a"));
+    assert_eq!(*mock.probes.lock().unwrap(), ["b", "a"]);
+    assert_eq!(
+        state.operation.as_ref().unwrap().exhaustion_triggered,
+        Some(false)
+    );
+    assert!(!state.paused);
 }
 
 #[tokio::test]
@@ -1522,6 +1596,35 @@ async fn pause_while_draining_cancels_before_post_and_keeps_stream_alive() {
     assert!(drain_lock(dir.path(), "a").is_err());
     drop(lease);
     assert!(drain_lock(dir.path(), "a").is_ok());
+}
+
+#[tokio::test]
+async fn a_new_pause_cancels_a_forced_swap_while_its_source_is_draining() {
+    let dir = tempfile::tempdir().unwrap();
+    let mock = Mock::new(dir.path());
+    let mut state = ready_state();
+    state.paused = true;
+    let config = state.config.clone().unwrap();
+    let marker = worker::pause_path(dir.path());
+    std::fs::write(&marker, "paused").unwrap();
+    let lease = admit(dir.path(), "a", None).unwrap();
+    let task = confirmed_force_next(dir.path(), &config, &mut state, &mock, "b");
+    let pause_again = async {
+        while load(dir.path()).unwrap().phase != Phase::Draining {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        std::fs::write(&marker, format!("paused:{}", uuid::Uuid::new_v4())).unwrap();
+        drop(lease);
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let (result, _) = tokio::join!(task, pause_again);
+        result.unwrap();
+    })
+    .await
+    .unwrap();
+    assert!(state.paused);
+    assert!(!state.pending());
+    assert_eq!(mock.posts.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]

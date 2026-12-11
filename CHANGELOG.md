@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.5.102] - 2026-12-11
+
+### Changed
+
+- The Codex premium seat panel lists every eligible Team member in the saved API key pool. You can select a member directly, including while automatic rotation is off or paused.
+
 ## [1.5.10] - 2026-12-09
 
 ### Added
