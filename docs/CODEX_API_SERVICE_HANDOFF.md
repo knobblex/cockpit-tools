@@ -35,7 +35,7 @@ configuration stops this mode. All, premium-only and selected-account modes igno
 the holder binding and do not trigger rotation. Switching modes retains rotation
 settings and history; already-submitted operations still require reconciliation,
 and pending source/target barriers remain effective across all modes and Keys.
-Route preparation rechecks the current policy, as does rotation before submission.
+Route preparation, automatic rotation and “Switch to next member” recheck the current policy.
 Existing saved forwarding modes remain unchanged when loading older configurations.
 
 ## Source ownership

@@ -13,7 +13,7 @@ pub trait Backend: Sync {
     fn check_holder_scope(&self, account: &str) -> impl Future<Output = Result<(), String>> + Send;
     fn check_scope(&self) -> impl Future<Output = Result<(), String>> + Send;
     // Configuration/probes may run while another forwarding mode is selected.
-    // Only a new seat submission requires the rotation strategy to be active.
+    // Automatic and ordinary next-member submissions follow the active strategy.
     fn check_rotation_policy(&self) -> impl Future<Output = Result<(), String>> + Send {
         async { Ok(()) }
     }
@@ -26,6 +26,7 @@ pub trait Backend: Sync {
         &self,
         account: &str,
         _remaining: Duration,
+        _pause: &PauseGuard,
     ) -> impl Future<Output = Result<(QuotaEvidence, Option<i64>), QuotaReadError>> + Send {
         self.quota(account)
     }
@@ -35,6 +36,31 @@ pub trait Backend: Sync {
 
 pub fn pause_path(dir: &Path) -> PathBuf {
     dir.join("codex_premium_seat_rotation.pause")
+}
+
+/// An explicit switch may start while automation is paused. A subsequent
+/// pause (including a failed state write) still interrupts that one attempt.
+#[derive(Default)]
+pub struct PauseGuard {
+    existing: Option<String>,
+}
+
+impl PauseGuard {
+    fn for_force(dir: &Path) -> Result<Self, String> {
+        let existing = match std::fs::read_to_string(pause_path(dir)) {
+            Ok(value) if value == "paused" || value.starts_with("paused:") => Some(value),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            _ => return Err("无法确认席位状态，请先重新核对并恢复".into()),
+        };
+        Ok(Self { existing })
+    }
+
+    pub fn requested(&self, dir: &Path) -> bool {
+        match std::fs::read_to_string(pause_path(dir)) {
+            Ok(value) => self.existing.as_ref() != Some(&value),
+            Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+        }
+    }
 }
 
 /// One read per real exhaustion episode. Failed reads never schedule another
@@ -204,7 +230,7 @@ pub async fn step<B: Backend>(
         state.next_check_at = None;
         return Ok(());
     }
-    let result = step_with_trigger(dir, config, state, backend, false, None).await;
+    let result = step_with_trigger(dir, config, state, backend, false).await;
     finish_attempt(state);
     result
 }
@@ -395,25 +421,25 @@ pub async fn switch_next<B: Backend>(
     state: &mut State,
     backend: &B,
 ) -> Result<(), String> {
-    switch_manual(dir, config, state, backend, None).await
+    check_manual_next(dir, config, state, backend.now())?;
+    let result = step_with_trigger(dir, config, state, backend, true).await;
+    finish_manual_attempt(state, result)
 }
 
-/// Explicit, one-shot consent to try this member before its remembered reset.
-/// The target is pinned: failure must never force a different member instead.
 pub fn check_force_confirmation(
     state: &State,
     target: &str,
     confirmation: &ForceSwitchConfirmation,
-    now: i64,
 ) -> Result<(), String> {
+    if state.pending() {
+        return Err("已有未完成的席位操作，请先核对结果".into());
+    }
     if target.trim().is_empty()
-        || state.holder_account_id.as_deref() != Some(confirmation.holder_account_id.as_str())
+        || confirmation.holder_account_id.trim().is_empty()
         || confirmation.holder_account_id == target
         || state.revision != confirmation.revision
-        || state.exhausted_until.get(target) != Some(&confirmation.reset_at)
-        || confirmation.reset_at <= now
     {
-        return Err("强制切换的来源成员、配置或额度窗口已变化，请刷新状态后重新确认".into());
+        return Err("请重新确认强制切换的来源成员、目标与配置".into());
     }
     Ok(())
 }
@@ -426,27 +452,58 @@ pub async fn switch_next_forced<B: Backend>(
     target: &str,
     confirmation: &ForceSwitchConfirmation,
 ) -> Result<(), String> {
-    check_force_confirmation(state, target, confirmation, backend.now())?;
-    switch_manual(dir, config, state, backend, Some(target)).await
+    check_force_confirmation(state, target, confirmation)?;
+    if state.config.as_ref() != Some(config) {
+        return Err("席位配置已变化，请重新确认".into());
+    }
+    let pause = PauseGuard::for_force(dir)?;
+    state.paused |= pause.existing.is_some();
+    backend.check_scope().await?;
+    let (members, counts) = backend.snapshot().await?;
+    let holder = backend.holder(&members).await?;
+    if state.phase == Phase::Ready && state.holder_account_id.as_ref() != Some(&holder) {
+        // A changed remote holder invalidates the previously published route.
+        state.phase = Phase::Idle;
+        state.validated_at = None;
+        state.holder_account_id = Some(holder.clone());
+        state.holder_user_id = Some(backend.member(&holder)?);
+        state.message = Some("远端持席成员已变化，等待验证".into());
+    }
+    if holder != confirmation.holder_account_id {
+        return Err("远端持席成员已变化，请重新确认来源与目标".into());
+    }
+    if !backend.candidates().await?.iter().any(|id| id == target) {
+        return Err("强制切换目标已不在有效候选池中，请重新选择".into());
+    }
+    let user = backend.member(target)?;
+    if !members
+        .iter()
+        .any(|member| member.id == user && member.eligible() && member.seat_type == "default")
+    {
+        return Err("指定目标的成员或席位状态不满足调换条件".into());
+    }
+    let operation = prepare_operation(backend, config, holder, (target.to_owned(), user), counts)?;
+    let result = submit_swap(
+        dir,
+        config,
+        state,
+        backend,
+        operation,
+        Submission::Forced(pause),
+    )
+    .await;
+    if result.is_err()
+        && state
+            .operation
+            .as_ref()
+            .is_some_and(|op| op.submitted_at.is_none())
+    {
+        state.cancel_prepared();
+    }
+    finish_manual_attempt(state, result)
 }
 
-async fn switch_manual<B: Backend>(
-    dir: &Path,
-    config: &Config,
-    state: &mut State,
-    backend: &B,
-    forced_target: Option<&str>,
-) -> Result<(), String> {
-    check_manual_next(dir, config, state, backend.now())?;
-    if let Some(target) = forced_target {
-        if target.trim().is_empty()
-            || state.holder_account_id.as_deref() == Some(target)
-            || !state.exhausted_until.get(target).is_some_and(|at| *at > backend.now())
-        {
-            return Err("强制切换目标或已知重置时间已变化，请刷新状态后重新确认".into());
-        }
-    }
-    let result = step_with_trigger(dir, config, state, backend, true, forced_target).await;
+fn finish_manual_attempt(state: &mut State, result: Result<(), String>) -> Result<(), String> {
     finish_attempt(state);
     if let Err(error) = &result {
         state.attention(error.clone());
@@ -460,7 +517,6 @@ async fn step_with_trigger<B: Backend>(
     state: &mut State,
     backend: &B,
     manual: bool,
-    forced_target: Option<&str>,
 ) -> Result<(), String> {
     if !manual
         && !state.pending()
@@ -500,7 +556,7 @@ async fn step_with_trigger<B: Backend>(
                 if backend.holder(&members).await? != op.target_account_id {
                     return Err("未决操作的目标不再是账号池内唯一高级成员，拒绝验证".into());
                 }
-                verify_target(dir, config, state, backend).await
+                verify_target(dir, state, backend, &PauseGuard::default()).await
             }
             Pair::Before => {
                 state.attention("已提交操作尚未观察到调换结果；不会重发，请在成员管理中核对后恢复");
@@ -615,12 +671,7 @@ async fn step_with_trigger<B: Backend>(
     let mut target = None;
     let mut excluded = Vec::new();
     let ids = backend.candidates().await?;
-    let order = if let Some(target) = forced_target {
-        if !ids.iter().any(|id| id == target) || target == holder {
-            return Err("强制切换目标已不在有效候选池中，请刷新状态后重新确认".into());
-        }
-        vec![target.to_owned()]
-    } else if manual || config.use_api_key_pool {
+    let order = if manual || config.use_api_key_pool {
         circular_candidates(&ids, &holder)?
     } else {
         ids
@@ -637,15 +688,13 @@ async fn step_with_trigger<B: Backend>(
             excluded.push(format!("{id}: 当前席位或成员状态不满足条件"));
             continue;
         }
-        let force_unreset = forced_target == Some(id.as_str())
-            && state.exhausted_until.get(id).is_some_and(|at| *at > backend.now());
-        if !force_unreset {
-            if let Some(at) = state.exhausted_until.get(id) {
-                if *at > backend.now() {
-                    excluded.push(format!("{id}: 已知额度窗口尚未重置"));
-                    continue;
-                }
-            }
+        if state
+            .exhausted_until
+            .get(id)
+            .is_some_and(|at| *at > backend.now())
+        {
+            excluded.push(format!("{id}: 已知额度窗口尚未重置"));
+            continue;
         }
         // Check valid authorization now. A standard seat's current zero balance
         // does not predict its premium entitlement after swapping.
@@ -656,10 +705,7 @@ async fn step_with_trigger<B: Backend>(
                 continue;
             }
         };
-        if !force_unreset
-            && state.exhausted_until.contains_key(id)
-            && quota.0 != QuotaEvidence::Available
-        {
+        if state.exhausted_until.contains_key(id) && quota.0 != QuotaEvidence::Available {
             excluded.push(format!("{id}: 尚未确认额度恢复"));
             continue;
         }
@@ -682,18 +728,28 @@ async fn step_with_trigger<B: Backend>(
         state.next_check_at = None;
         return Ok(());
     };
+    let operation = prepare_operation(backend, config, holder, target, counts)?;
+    let submission = if manual {
+        Submission::Next
+    } else {
+        Submission::Exhaustion
+    };
+    submit_swap(dir, config, state, backend, operation, submission).await
+}
+
+fn prepare_operation<B: Backend>(
+    backend: &B,
+    config: &Config,
+    holder: String,
+    target: (String, String),
+    counts: BTreeMap<String, u64>,
+) -> Result<Operation, String> {
     let source = backend.member(&holder)?;
-    if let Some(previous) = state.operation.take() {
-        state.history.push(previous);
-        if state.history.len() > 50 {
-            state.history.remove(0);
-        }
-    }
-    state.operation = Some(Operation {
+    Ok(Operation {
         id: uuid::Uuid::new_v4().to_string(),
         workspace_id: config.workspace_id.clone(),
-        source_account_id: holder.clone(),
-        target_account_id: target.0.clone(),
+        source_account_id: holder,
+        target_account_id: target.0,
         source_user_id: source,
         target_user_id: target.1,
         before_counts: counts,
@@ -703,13 +759,42 @@ async fn step_with_trigger<B: Backend>(
         probe_started: false,
         verified_at: None,
         resolved_without_swap: false,
-    });
+    })
+}
+
+enum Submission {
+    Exhaustion,
+    Next,
+    Forced(PauseGuard),
+}
+
+async fn submit_swap<B: Backend>(
+    dir: &Path,
+    config: &Config,
+    state: &mut State,
+    backend: &B,
+    operation: Operation,
+    submission: Submission,
+) -> Result<(), String> {
+    let ordinary_pause = PauseGuard::default();
+    let pause = match &submission {
+        Submission::Forced(baseline) => baseline,
+        _ => &ordinary_pause,
+    };
+    let holder = operation.source_account_id.clone();
+    let target = operation.target_account_id.clone();
+    if let Some(previous) = state.operation.replace(operation) {
+        state.history.push(previous);
+        if state.history.len() > 50 {
+            state.history.remove(0);
+        }
+    }
     state.phase = Phase::Draining;
     state.next_check_at = None;
     save(dir, state)?;
     let deadline = Instant::now() + Duration::from_secs(DRAIN_TIMEOUT_SECS);
     let _drain = loop {
-        if pause_path(dir).exists() {
+        if pause.requested(dir) {
             state.cancel_prepared();
             state.paused = true;
             return Ok(());
@@ -735,46 +820,57 @@ async fn step_with_trigger<B: Backend>(
     ) != Pair::Before
         || backend.holder(&latest_members).await? != holder
     {
-        return Err("等待期间远端席位已变化，取消自动提交".into());
+        return Err("等待期间远端席位已变化，已取消提交".into());
     }
-    let (latest_quota, latest_reset) = backend.quota(&holder).await?;
-    if manual && latest_quota == QuotaEvidence::Unknown {
-        state.cancel_prepared();
-        return Err("提交前无法确认来源成员的实时额度，已取消手动调换".into());
-    }
-    if manual && latest_quota == QuotaEvidence::Exhausted {
-        let Some(reset) = latest_reset else {
+    let mut exhausted = false;
+    if !matches!(submission, Submission::Forced(_)) {
+        let (latest_quota, latest_reset) = backend.quota(&holder).await?;
+        exhausted = latest_quota == QuotaEvidence::Exhausted;
+        if matches!(submission, Submission::Next) {
+            if latest_quota == QuotaEvidence::Unknown {
+                state.cancel_prepared();
+                return Err("提交前无法确认来源成员的实时额度，已取消手动调换".into());
+            }
+            if exhausted {
+                let Some(reset) = latest_reset else {
+                    state.cancel_prepared();
+                    return Err("来源成员耗尽窗口缺少重置时间，已取消手动调换".into());
+                };
+                state.exhausted_until.insert(holder.clone(), reset);
+            }
+        } else if !exhausted {
             state.cancel_prepared();
-            return Err("来源成员耗尽窗口缺少重置时间，已取消手动调换".into());
-        };
-        state.exhausted_until.insert(holder.clone(), reset);
-    }
-    if !manual && latest_quota != QuotaEvidence::Exhausted {
-        state.cancel_prepared();
-        state.message = Some("额度已恢复或不再确定耗尽，取消调换".into());
-        return Ok(());
-    }
-    if latest_quota == QuotaEvidence::Exhausted
-        && pause_on_rapid_exhaustion(config, state, backend.now())
-    {
-        return Ok(());
+            state.message = Some("额度已恢复或不再确定耗尽，取消调换".into());
+            return Ok(());
+        }
+        if exhausted && pause_on_rapid_exhaustion(config, state, backend.now()) {
+            return Ok(());
+        }
     }
     validate_operation_scope(backend, state.operation.as_ref().ok_or("操作缺失")?).await?;
-    if pause_path(dir).exists() {
+    if pause.requested(dir) {
         state.cancel_prepared();
         state.paused = true;
         return Ok(());
     }
-    if let Err(error) = backend.check_rotation_policy().await {
-        state.cancel_prepared();
-        return Err(error);
+    if !matches!(submission, Submission::Forced(_)) {
+        if let Err(error) = backend.check_rotation_policy().await {
+            state.cancel_prepared();
+            return Err(error);
+        }
     }
     let operation = state.operation.as_mut().ok_or("席位操作缺失")?;
-    operation.exhaustion_triggered = Some(latest_quota == QuotaEvidence::Exhausted);
+    operation.exhaustion_triggered = Some(exhausted);
     operation.submitted_at = Some(backend.now());
     state.phase = Phase::Submitted;
     save(dir, state)?;
-    if pause_path(dir).exists() {
+    if pause.requested(dir) {
+        // This worker has not sent the POST. Record the known outcome so the
+        // user can choose again without reconciling a swap that never ran.
+        state.operation.as_mut().ok_or("席位操作缺失")?.submitted_at = None;
+        state.cancel_prepared();
+        state.paused = true;
+        state.message = Some("收到新的暂停请求，已取消尚未提交的调换".into());
         return Ok(());
     }
     let post_error = backend
@@ -790,14 +886,14 @@ async fn step_with_trigger<B: Backend>(
         Pair::After => {
             state.phase = Phase::Verifying;
             save(dir, state)?;
-            if pause_path(dir).exists() {
+            if pause.requested(dir) {
                 state.paused = true;
                 return Ok(());
             }
-            if backend.holder(&after).await? != target.0 {
+            if backend.holder(&after).await? != target {
                 return Err("调换后目标不再是账号池内唯一高级成员，拒绝验证".into());
             }
-            verify_target(dir, config, state, backend).await
+            verify_target(dir, state, backend, pause).await
         }
         Pair::Before => {
             Err(post_error.unwrap_or_else(|| "调换提交后尚未观察到结果；已暂停，不会重发".into()))
@@ -808,18 +904,29 @@ async fn step_with_trigger<B: Backend>(
 
 async fn verify_target<B: Backend>(
     dir: &Path,
-    _config: &Config,
     state: &mut State,
     backend: &B,
+    pause: &PauseGuard,
 ) -> Result<(), String> {
     let op = state.operation.clone().ok_or("验证操作缺失")?;
     validate_operation_scope(backend, &op).await?;
     let remaining = VERIFY_TIMEOUT_SECS.saturating_sub(
-        backend.now().saturating_sub(op.submitted_at.unwrap_or(op.created_at)),
+        backend
+            .now()
+            .saturating_sub(op.submitted_at.unwrap_or(op.created_at)),
     );
     let (evidence, _) = backend
-        .target_quota(&op.target_account_id, Duration::from_secs(remaining as u64))
+        .target_quota(
+            &op.target_account_id,
+            Duration::from_secs(remaining.max(0) as u64),
+            pause,
+        )
         .await?;
+    if pause.requested(dir) {
+        state.paused = true;
+        state.message = Some("席位已调换，等待手动核对目标成员".into());
+        return Ok(());
+    }
     if evidence != QuotaEvidence::Available {
         if backend.now() - op.submitted_at.unwrap_or(op.created_at) < VERIFY_TIMEOUT_SECS {
             state.message =
@@ -850,7 +957,7 @@ async fn verify_target<B: Backend>(
         return Err("目标成员在业务探测后不再确认额度可用，拒绝发布路由".into());
     }
     validate_operation_scope(backend, &op).await?;
-    if pause_path(dir).exists() {
+    if pause.requested(dir) {
         state.paused = true;
         return Ok(());
     }
@@ -862,7 +969,7 @@ async fn verify_target<B: Backend>(
     state.holder_user_id = Some(op.target_user_id);
     state.validated_at = Some(backend.now());
     state.phase = Phase::Ready;
-    state.message = Some("席位、身份、实时额度与定向请求均验证成功，已切换有效路由".into());
+    state.message = Some("已切换席位，目标成员的身份、实时额度与定向请求均验证成功".into());
     state.next_check_at = None;
     Ok(())
 }

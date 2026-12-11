@@ -254,7 +254,6 @@ pub struct Operation {
 pub struct ForceSwitchConfirmation {
     pub holder_account_id: String,
     pub revision: u64,
-    pub reset_at: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -272,7 +271,7 @@ pub struct State {
     pub validated_at: Option<i64>,
     pub operation: Option<Operation>,
     pub history: Vec<Operation>,
-    /// Exhausted holders cannot immediately receive the same seat again.
+    /// Remembered quota windows used by automatic rotation and next-member selection.
     pub exhausted_until: BTreeMap<String, i64>,
     pub message: Option<String>,
     /// Legacy JSON compatibility only; request-driven coordination never schedules a check.

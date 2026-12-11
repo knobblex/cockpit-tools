@@ -40,6 +40,7 @@ function collection(patch: Partial<CodexLocalAccessCollection> = {}): CodexLocal
 function harness(initialAccounts = [account('admin'), account('member')], initialState = state(), initialCollection = collection(), options: { failInitialLoad?: boolean; delayInitialLoad?: boolean } = {}) {
   let accounts = initialAccounts;
   let remote = initialState;
+  let preview: PremiumSeatState | undefined;
   let currentCollection = initialCollection;
   let loadFailure = Boolean(options.failInitialLoad);
   let pendingLoad = options.delayInitialLoad ? deferred<PremiumSeatState>() : undefined;
@@ -56,7 +57,7 @@ function harness(initialAccounts = [account('admin'), account('member')], initia
     '../../utils/codexPremiumSeatEligibility': eligibility,
     '../../services/codexPremiumSeatService': {
       async getPremiumSeat() { calls.get++; if (loadFailure) throw new Error('Cannot read saved state'); return pendingLoad ? pendingLoad.promise : remote; },
-      async checkPremiumSeat(value: PremiumSeatConfig) { calls.checked.push(value); return remote; },
+      async checkPremiumSeat(value: PremiumSeatConfig) { calls.checked.push(value); return preview ?? remote; },
       async configurePremiumSeat(value: PremiumSeatConfig) {
         calls.configured.push(value); remote = { ...remote, config: value }; return remote;
       },
@@ -79,7 +80,7 @@ function harness(initialAccounts = [account('admin'), account('member')], initia
   const toggle = () => tree().find((node) => node.props?.role === 'switch')!;
   return { hook, tree, button, dropdown, toggle, calls, visible: () => text(hook.flush()),
     setAccounts(next: CodexAccount[]) { accounts = next; }, setCollection(next: CodexLocalAccessCollection) { currentCollection = next; },
-    setRemote(next: PremiumSeatState) { remote = next; }, failLoad() { loadFailure = true; },
+    setRemote(next: PremiumSeatState) { remote = next; }, setPreview(next: PremiumSeatState) { preview = next; }, failLoad() { loadFailure = true; },
     advanceTime(milliseconds: number) { now += milliseconds; },
     recoverLoad() { loadFailure = false; pendingLoad = undefined; },
     delayLoad() { pendingLoad = deferred<PremiumSeatState>(); return pendingLoad; },
@@ -344,36 +345,56 @@ function readyWithCooldown(patch: Partial<PremiumSeatState> = {}) {
     validatedAt: 1_799_999_000, exhaustedUntil: { member: 1_800_003_600 }, ...patch });
 }
 
-test('saved-pool reset times stay visible outside collapsed configuration, with historical status and no holder override', async () => {
-  const h = harness(undefined, readyWithCooldown({ exhaustedUntil: { admin: 1_800_003_000, member: 1_799_999_000, removed: 1_800_004_000 } }));
+test('the saved pool offers each target outside collapsed configuration regardless of its reset record', async () => {
+  const ids = ['admin', 'member', 'third', 'fourth'];
+  const h = harness(ids.map(id => account(id)),
+    readyWithCooldown({ exhaustedUntil: { admin: 1_800_003_000, member: 1_799_999_000, removed: 1_800_004_000 } }),
+    collection({ accountIds: ids }));
   await settlePromises();
   assert.equal(h.button('配置').props['aria-expanded'], false);
   const panel = h.tree().find((node) => node.props?.className === 'premium-seat-quota-windows');
   assert.ok(panel);
   assert.match(text(panel), /本地时间/);
-  assert.match(text(panel), /尚未到重置时间 · 当前持席/);
+  assert.match(text(panel), /当前持席/);
+  assert.match(text(panel), /尚未到重置时间/);
   assert.match(text(panel), /已到时间，待实时确认/);
   assert.doesNotMatch(text(panel), /removed/);
   const times = nodes(panel).filter((node) => node.type === 'time');
   assert.deepEqual(times.map((node) => node.props.dateTime), [1_800_003_000, 1_799_999_000].map((at) => new Date(at * 1000).toISOString()));
-  assert.equal(h.button('强制切换'), undefined);
-  assert.deepEqual(h.calls.actions, []);
+  const rows = nodes(panel).filter(node => node.type === 'li');
+  for (const [index, id] of ids.entries()) {
+    assert.match(text(rows[index]), new RegExp(id + '@example.com'));
+    const button = nodes(rows[index]).find(node => node.type === 'button');
+    assert.equal(button.props.disabled, false);
+    assert.equal(text(button), index === 0 ? '核对并切换' : '强制切换');
+    if (index > 0) {
+      button.props.onClick(); await settlePromises();
+      h.button('确认强制切换').props.onClick(); await settlePromises();
+    }
+  }
+  assert.deepEqual(h.calls.targets, ['member', 'third', 'fourth']);
+  h.setRemote(readyWithCooldown({ exhaustedUntil: { member: 1_799_999_000 } }));
+  await h.poll();
+  const refreshed = h.tree().find(node => node.props?.className === 'premium-seat-quota-windows');
+  assert.deepEqual(nodes(refreshed).filter(node => node.type === 'strong').map(text),
+    ids.map(id => id + '@example.com'));
+  assert.equal(nodes(refreshed).filter(node => node.type === 'time').length, 1);
   h.hook.unmount();
 });
 
-test('force switching requires target-specific confirmation, cancellation makes no request, and clicks are deduplicated', async () => {
+test('force switching requires target-specific confirmation, cancellation never submits a swap, and clicks are deduplicated', async () => {
   const initial = readyWithCooldown();
   const h = harness(undefined, initial); await settlePromises();
-  h.button('强制切换').props.onClick();
+  h.button('强制切换').props.onClick(); await settlePromises();
   assert.deepEqual(h.calls.actions, []);
   const confirm = h.tree().find((node) => node.props?.['aria-label'] === '确认强制切换');
   assert.match(text(confirm), /admin@example.com.*member@example.com/);
   assert.match(text(confirm), /不保证额度恢复/);
-  assert.match(text(confirm), /验证失败.*暂停处理/);
+  assert.match(text(confirm), /额度和定向探测验证/);
   h.button('取消').props.onClick();
   assert.equal(h.button('确认强制切换'), undefined);
   assert.deepEqual(h.calls.actions, []);
-  h.button('强制切换').props.onClick();
+  h.button('强制切换').props.onClick(); await settlePromises();
   const waiting = h.delayControl();
   const click = h.button('确认强制切换').props.onClick;
   click(); click();
@@ -382,20 +403,22 @@ test('force switching requires target-specific confirmation, cancellation makes 
   assert.equal(h.calls.confirmations.length, 1);
   assert.equal(h.calls.confirmations[0]?.holderAccountId, 'admin');
   assert.equal(h.calls.confirmations[0]?.revision, initial.revision);
-  assert.equal(h.calls.confirmations[0]?.resetAt, initial.exhaustedUntil.member);
+  assert.deepEqual(Object.keys(h.calls.confirmations[0]!).sort(), ['holderAccountId', 'revision']);
   assert.equal(h.button('确认强制切换'), undefined);
   assert.equal(h.button('强制切换').props.disabled, true);
   waiting.resolve(initial); await settlePromises();
   h.hook.unmount();
 });
 
-test('confirmation cannot override updated holder, revision, quota evidence, paused state, or removed target', async () => {
+test('confirmation cannot override a changed holder, configuration, pending operation, or removed target', async () => {
   const initial = readyWithCooldown();
-  const patches: Partial<PremiumSeatState>[] = [{ holderAccountId: 'member' }, { revision: 1 }, { exhaustedUntil: {} },
-    { exhaustedUntil: { member: 1_800_007_200 } }, { paused: true }];
+  const patches: Partial<PremiumSeatState>[] = [{ holderAccountId: 'member' }, { revision: 1 },
+    { operation: { id: 'operation', workspaceId: workspace, sourceAccountId: 'admin', targetAccountId: 'member',
+      sourceUserId: 'a', targetUserId: 'b', beforeCounts: {}, createdAt: 1, submittedAt: 2,
+      exhaustionTriggered: false, probeStarted: false, verifiedAt: null, resolvedWithoutSwap: false } }];
   for (const patch of patches) {
     const h = harness(undefined, initial); await settlePromises();
-    h.button('强制切换').props.onClick();
+    h.button('强制切换').props.onClick(); await settlePromises();
     h.setRemote({ ...initial, ...patch }); await h.poll();
     assert.equal(h.button('确认强制切换').props.disabled, true);
     h.button('确认强制切换').props.onClick();
@@ -403,7 +426,7 @@ test('confirmation cannot override updated holder, revision, quota evidence, pau
     h.hook.unmount();
   }
   const h = harness(undefined, initial); await settlePromises();
-  h.button('强制切换').props.onClick();
+  h.button('强制切换').props.onClick(); await settlePromises();
   h.setCollection(collection({ accountIds: ['admin'] }));
   assert.equal(h.button('确认强制切换').props.disabled, true);
   h.button('确认强制切换').props.onClick();
@@ -411,29 +434,56 @@ test('confirmation cannot override updated holder, revision, quota evidence, pau
   h.hook.unmount();
 });
 
-test('time is checked again on confirmation even without a render or state refresh', async () => {
-  const h = harness(undefined, readyWithCooldown()); await settlePromises();
-  h.button('强制切换').props.onClick();
-  const confirm = h.button('确认强制切换').props.onClick;
+test('crossing a reset or refreshing quota evidence does not invalidate the selected target', async () => {
+  const initial = readyWithCooldown();
+  const h = harness(undefined, initial); await settlePromises();
+  h.button('强制切换').props.onClick(); await settlePromises();
   h.advanceTime(3_600_000);
-  confirm();
-  assert.deepEqual(h.calls.actions, []);
-  assert.equal(h.button('确认强制切换').props.disabled, true);
   assert.match(h.visible(), /已到时间，待实时确认/);
+  h.setRemote({ ...initial, exhaustedUntil: {} }); await h.poll();
+  assert.equal(h.button('确认强制切换').props.disabled, false);
+  h.button('确认强制切换').props.onClick(); await settlePromises();
+  assert.deepEqual(h.calls.targets, ['member']);
   h.hook.unmount();
 });
 
-test('force controls retain ordinary manual safeguards and a failed state read blocks an open confirmation', async () => {
-  for (const patch of [{ paused: true }, { phase: 'needs_attention' as const }, { config: config() }]) {
-    const h = harness(undefined, readyWithCooldown(patch)); await settlePromises();
-    assert.equal(h.button('强制切换').props.disabled, true);
-    h.button('强制切换').props.onClick();
-    assert.equal(h.button('确认强制切换'), undefined);
-    assert.deepEqual(h.calls.actions, []);
-    h.hook.unmount();
-  }
+test('forced switching checks the remote holder when automatic rotation is disabled and no holder is cached', async () => {
+  const initial = readyWithCooldown({ paused: true, phase: 'needs_attention', config: config(), holderAccountId: null });
+  const h = harness(undefined, initial, collection({ forwardingPolicy: { mode: 'all', accountIds: [] } }));
+  await settlePromises();
+  h.setPreview({ ...initial, holderAccountId: 'member' });
+  assert.equal(h.button('切换下一位').props.disabled, true);
+  assert.equal(h.button('强制切换').props.disabled, false);
+  h.button('强制切换').props.onClick(); await settlePromises();
+  await h.poll();
+  assert.match(text(h.tree().find(node => node.type === 'dl')), /当前高级成员—/);
+  assert.match(text(h.tree().find(node => node.props?.['aria-label'] === '确认强制切换')), /member@example.com.*admin@example.com/);
+  assert.equal(h.button('确认强制切换').props.disabled, false);
+  h.button('确认强制切换').props.onClick(); await settlePromises();
+  assert.deepEqual(h.calls.targets, ['admin']);
+  assert.equal(h.calls.confirmations[0]?.holderAccountId, 'member');
+  h.hook.unmount();
+});
+
+test('rechecking the cached holder avoids a self-swap and allows switching back after an external move', async () => {
+  const initial = readyWithCooldown();
+  const h = harness(undefined, initial); await settlePromises();
+  h.button('核对并切换').props.onClick(); await settlePromises();
+  assert.match(h.visible(), /admin@example.com 已持有高级席位/);
+  assert.equal(h.button('确认强制切换'), undefined);
+  assert.deepEqual(h.calls.actions, []);
+  h.setPreview({ ...initial, holderAccountId: 'member' });
+  h.button('核对并切换').props.onClick(); await settlePromises();
+  assert.equal(h.button('确认强制切换').props.disabled, false);
+  h.button('确认强制切换').props.onClick(); await settlePromises();
+  assert.deepEqual(h.calls.targets, ['admin']);
+  assert.equal(h.calls.confirmations[0]?.holderAccountId, 'member');
+  h.hook.unmount();
+});
+
+test('a failed state read blocks an open confirmation', async () => {
   const h = harness(undefined, readyWithCooldown()); await settlePromises();
-  h.button('强制切换').props.onClick();
+  h.button('强制切换').props.onClick(); await settlePromises();
   h.failLoad(); await h.poll();
   assert.equal(h.button('确认强制切换').props.disabled, true);
   h.button('确认强制切换').props.onClick();
@@ -441,13 +491,16 @@ test('force controls retain ordinary manual safeguards and a failed state read b
   h.hook.unmount();
 });
 
-test('editing configuration dismisses confirmation and legacy candidate bounds exclude unrelated cooldowns', async () => {
+test('forced switching uses the saved configuration regardless of draft edits and respects the legacy scope', async () => {
   const h = harness(undefined, readyWithCooldown()); await settlePromises();
-  h.button('强制切换').props.onClick();
-  h.tree().find((node) => node.type === 'input' && node.props.placeholder === '自动发现，无需填写').props.onChange({ target: { value: 'new-model' } });
-  assert.equal(h.button('确认强制切换'), undefined);
-  assert.equal(h.button('强制切换').props.disabled, true);
-  assert.deepEqual(h.calls.actions, []);
+  h.tree().find((node) => node.type === 'input' && node.props.placeholder === '选择管理员后自动填入').props.onChange({ target: { value: 'draft-workspace' } });
+  assert.equal(h.button('切换下一位').props.disabled, true);
+  assert.equal(h.button('强制切换').props.disabled, false);
+  h.button('强制切换').props.onClick(); await settlePromises();
+  assert.equal(h.calls.checked[0].workspaceId, workspace);
+  assert.equal(h.button('确认强制切换').props.disabled, false);
+  h.button('确认强制切换').props.onClick(); await settlePromises();
+  assert.deepEqual(h.calls.targets, ['member']);
   h.hook.unmount();
   const legacy = harness([account('admin'), account('member'), account('third')],
     readyWithCooldown({ config: config({ enabled: true, useApiKeyPool: false, memberAccountIds: ['admin', 'member'] }),
