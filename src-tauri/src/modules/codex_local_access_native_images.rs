@@ -50,6 +50,12 @@ async fn native_image_route_once(
             "Hosted image tools are disabled for Responses requests",
         ));
     }
+    // The per-instance ACP grant limits conversation models. Image access
+    // comes from that profile's separate, explicit image source list.
+    let acp_image = host.profile_dir.is_some() && key.is_some_and(|k| k.workbuddy_delegate.is_some())
+        && !collection.image_generation_account_ids.is_empty();
+    let image_key = key.filter(|_| !acp_image);
+    let key = image_key;
     let model = native_image_requested_model(&collection, key, &request)?;
     let client_image_model = native_image_public_requested_model(&collection, key, &request);
     let ids = if caller.id == NATIVE_INTERNAL_CALLER {
@@ -91,7 +97,7 @@ async fn native_image_route_once(
         }
     }
     let mut accounts = host.load_routing_accounts(catalog_ids, false).await?;
-    let use_configured_main = request.responses_model.is_none()
+    let use_configured_main = acp_image || request.responses_model.is_none()
         || !matches!(
             collection.image_generation_model.trim(),
             "gpt-image-2" | "gpt-image-2.5"
@@ -116,8 +122,7 @@ async fn native_image_route_once(
             && !account.is_web_session_auth()
             && !request.excluded_account_ids.contains(&account.id)
             && !account.is_agent_identity_auth()
-            && !account.requires_reauth
-            && !codex_account::account_has_remote_api_auth_rejection(account)
+            && codex_account::api_account_auth_allows_routing(account)
             && native_quota_allows(&collection, account)
             && native_image_source_allowed(&collection, account, selection)
             && native_image_model_allowed_for_selection(
@@ -213,6 +218,8 @@ async fn native_image_route_once(
     let main_model = (!account.is_api_key_auth() && !direct).then(|| {
         native_image_main_model(&collection, responses_model.as_deref(), use_configured_main)
     });
+    let oauth_id = (!account.is_api_key_auth() && !request.force_refresh)
+        .then(|| account.id.clone());
     let mut route = native_route_for_reserved_account(
         host,
         &collection,
@@ -224,7 +231,10 @@ async fn native_image_route_once(
         caller.id == NATIVE_INTERNAL_CALLER,
         false,
     )
-    .await?;
+    .await.map_err(|error| match oauth_id {
+        Some(id) if error.oauth_preparation_failed() => error.with_local_rejected_account(id),
+        _ => error,
+    })?;
     native_commit_routing_cursor(host, &routing_namespace, &route.account_id);
     if let Some(permit) = image_permit {
         route.permit = Some(Arc::new((route.permit.take(), permit)));
@@ -649,7 +659,7 @@ fn native_image_source_allowed(
     model: &str,
 ) -> bool {
     if native_is_chatgpt_plan_account(account)
-        || codex_account::is_workbuddy_upstream_provider(account)
+        || codex_account::acp_source(account).is_some()
     {
         return false;
     }
