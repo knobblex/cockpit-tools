@@ -181,6 +181,7 @@ pub enum CodexLocalAccessRoutingStrategy {
     PlanLowFirst,
     ExpirySoonFirst,
     FiveHourResetSoonFirst,
+    WeeklyResetSoonFirst,
     Custom,
 }
 
