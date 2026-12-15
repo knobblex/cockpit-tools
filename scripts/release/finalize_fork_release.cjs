@@ -10,8 +10,32 @@ const { isAllowedReleaseAsset } = require('./stage_release_assets.cjs');
 
 const REPO = 'knobblex/cockpit-tools';
 const ROOT = path.resolve(__dirname, '../..');
-const ARCHES = ['aarch64', 'x64', 'universal'];
-const TARGETS = Object.keys(TARGET_SPECS);
+const LEGACY_ARCHES = ['aarch64', 'x64', 'universal'];
+const ALL_TARGETS = Object.keys(TARGET_SPECS);
+const ARM64_RELEASE = { profile: 'macos-arm64', arches: ['aarch64'], targets: ['darwin-aarch64-app'] };
+
+function forkReleaseScope(profile) {
+  if (profile === ARM64_RELEASE.profile) return ARM64_RELEASE;
+  if (profile === undefined) return { arches: LEGACY_ARCHES, targets: ALL_TARGETS };
+  throw new Error(`Unknown Fork release profile: ${profile}`);
+}
+
+function macOutputNames(version, arch) {
+  const dmg = `Cockpit.Tools_${version}_${arch}.dmg`;
+  return arch === 'universal' ? [dmg] : [dmg, `Cockpit.Tools_${arch}.app.tar.gz`];
+}
+
+function assertArm64Assets(names, version, { partial = false, requireReceipt = false } = {}) {
+  const [dmg, archive] = macOutputNames(version, ARM64_RELEASE.arches[0]);
+  const required = [dmg, archive, `${archive}.sig`, 'latest.json', `latest-${ARM64_RELEASE.targets[0]}.json`,
+    'Fork-build.json', 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig'];
+  const receipt = 'Apple-notarization.json';
+  if (requireReceipt) required.push(receipt);
+  const allowed = new Set([...required, receipt]);
+  const actual = new Set(names);
+  if ([...actual].some(name => !allowed.has(name))) throw new Error('Apple Silicon draft contains an unexpected asset');
+  if (!partial && required.some(name => !actual.has(name))) throw new Error('Apple Silicon draft is missing a required asset');
+}
 
 function run(executable, args, options = {}) {
   const result = spawnSync(executable, args, {
@@ -56,7 +80,7 @@ function filesIn(directory) {
 function allowedName(name) {
   return typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) && (
     ['windows', 'linux', 'macos'].some(platform => isAllowedReleaseAsset(platform, name))
-    || ['SHA256SUMS.txt', 'SHA256SUMS.txt.sig', 'Fork-build.json', 'Apple-notarization.json', 'latest.json', ...TARGETS.map(target => `latest-${target}.json`)].includes(name)
+    || ['SHA256SUMS.txt', 'SHA256SUMS.txt.sig', 'Fork-build.json', 'Apple-notarization.json', 'latest.json', ...ALL_TARGETS.map(target => `latest-${target}.json`)].includes(name)
   );
 }
 
@@ -133,9 +157,9 @@ function signUpdater(file, privateKey, publicKey, workDir, commandRun = run, tau
   verifyUpdater(file, publicKey, workDir, commandRun);
 }
 
-function matchUpdaterFiles(directory) {
+function matchUpdaterFiles(directory, targets) {
   const files = filesIn(directory);
-  return TARGETS.map(target => {
+  return targets.map(target => {
     const matches = files.filter(({ name }) => TARGET_SPECS[target].test(name));
     if (matches.length !== 1) throw new Error(`Expected exactly one updater asset for ${target}`);
     return matches[0];
@@ -171,8 +195,7 @@ function assertNewerRelease(version, latest) {
 
 function validateSignedResult(signed, expected) {
   const outputDir = fs.realpathSync(expected.outputDir);
-  const expectedNames = [`Cockpit.Tools_${expected.version}_${expected.arch}.dmg`];
-  if (expected.arch !== 'universal') expectedNames.push(`Cockpit.Tools_${expected.arch}.app.tar.gz`);
+  const expectedNames = macOutputNames(expected.version, expected.arch);
   const outputs = [signed.dmg, signed.archive].filter(Boolean);
   if (outputs.length !== expectedNames.length || (expected.arch === 'universal' && signed.archive !== null)) {
     throw new Error(`Incomplete signed outputs for ${expected.arch}`);
@@ -278,11 +301,13 @@ async function finalizeFork(options, dependencies = {}) {
   }
   const ci = api(`actions/runs/${provenance.runId}`);
   validateProvenance(provenance, ci, source, version);
+  const { arches, targets } = forkReleaseScope(provenance.profile);
+  if (provenance.profile === ARM64_RELEASE.profile) assertArm64Assets(inventory.map(({ name }) => name), version);
   const controllerConfig = JSON.parse(commandRun('git', ['show', `${provenance.controller}:src-tauri/tauri.conf.json`]));
   if (JSON.stringify(config.plugins.updater) !== JSON.stringify(controllerConfig.plugins?.updater)) {
     throw new Error('Candidate updater identity differs from the trusted build controller');
   }
-  for (const { file } of matchUpdaterFiles(downloaded)) verifyUpdater(file, publicKey, attempt, commandRun);
+  for (const { file } of matchUpdaterFiles(downloaded, targets)) verifyUpdater(file, publicKey, attempt, commandRun);
   // Verify the local updater key before any Apple submission.
   const probe = path.join(attempt, 'updater-key-check.txt');
   fs.writeFileSync(probe, `${tag}\n${source}\n`);
@@ -291,8 +316,8 @@ async function finalizeFork(options, dependencies = {}) {
 
   const signMac = dependencies.signMac || require('./macos-sign-local.cjs').signLocalDmg;
   const receipts = [];
-  for (const arch of ARCHES) {
-    const inputDmg = path.join(downloaded, `Cockpit.Tools_${version}_${arch}.dmg`);
+  for (const arch of arches) {
+    const inputDmg = path.join(downloaded, macOutputNames(version, arch)[0]);
     if (!fs.existsSync(inputDmg)) throw new Error(`Missing ${arch} DMG`);
     const signOptions = { inputDmg, outputDir: path.join(attempt, `signed-${arch}`),
       version, arch, identity, team, keyPath: path.resolve(keyPath), keyId, issuer,
@@ -311,14 +336,15 @@ async function finalizeFork(options, dependencies = {}) {
   fs.writeFileSync(path.join(assets, 'Apple-notarization.json'), `${JSON.stringify({ schema: 1, version, source, team, builds: receipts }, null, 2)}\n`);
   const notes = path.join(attempt, 'release-notes.md');
   const upstream = pkg.forkUpstream?.version || version;
+  const macPackages = provenance.profile === ARM64_RELEASE.profile ? 'macOS Apple Silicon 安装包' : 'macOS ARM、Intel 和 Universal 安装包';
   fs.writeFileSync(notes, options.notesFile ? fs.readFileSync(options.notesFile, 'utf8')
-    : `基于上游 ${upstream}，保留本 Fork 定制功能。\n\nmacOS ARM、Intel 和 Universal 安装包均已完成 Developer ID 签名、Apple 公证及 Gatekeeper 校验。更新包使用本 Fork 的独立签名。\n\n源码：[${source.slice(0, 8)}](https://github.com/${REPO}/commit/${source})。附件包含 Apple 公证记录和 SHA256SUMS.txt。\n`);
+    : `基于上游 ${upstream}，保留本 Fork 定制功能。\n\n${macPackages}已完成 Developer ID 签名、Apple 公证及 Gatekeeper 校验。更新包使用本 Fork 的独立签名。\n\n源码：[${source.slice(0, 8)}](https://github.com/${REPO}/commit/${source})。附件包含 Apple 公证记录和 SHA256SUMS.txt。\n`);
   buildTargetManifests({ version, repo: REPO, tag, assetsDir: assets, outputDir: assets,
-    notesFile: notes, publishedAt: new Date().toISOString(), targets: TARGETS });
+    notesFile: notes, publishedAt: new Date().toISOString(), targets });
   commandRun(process.execPath, [path.join(__dirname, 'build_merged_latest_json.cjs'), '--version', version, '--tag', tag,
     '--repo', REPO, '--assets-dir', assets, '--notes-file', notes, '--published-at', new Date().toISOString(),
-    '--output', path.join(assets, 'latest.json')]);
-  for (const { file } of matchUpdaterFiles(assets)) verifyUpdater(file, publicKey, attempt, commandRun);
+    '--targets', targets.join(','), '--output', path.join(assets, 'latest.json')]);
+  for (const { file } of matchUpdaterFiles(assets, targets)) verifyUpdater(file, publicKey, attempt, commandRun);
   writeChecksums(assets);
   signUpdater(path.join(assets, 'SHA256SUMS.txt'), path.resolve(updaterKey), publicKey, attempt, commandRun, tauriCli);
   console.log(`All local signing and notarization checks passed: ${assets}`);
@@ -381,7 +407,7 @@ async function finalizeFork(options, dependencies = {}) {
   console.log(`Published https://github.com/${REPO}/releases/tag/${tag}`);
   commandRun(process.execPath, [path.join(__dirname, 'verify_published_updater_manifests.cjs'), '--version', version,
     '--repo', REPO, '--release-base-url', `https://github.com/${REPO}/releases/download/${tag}`,
-    '--targets', TARGETS.join(','), '--legacy'], { timeout: 10 * 60_000, stdio: 'inherit' });
+    '--targets', targets.join(','), '--legacy'], { timeout: 10 * 60_000, stdio: 'inherit' });
   return { assets, notes, published: true };
 }
 
@@ -404,4 +430,4 @@ if (require.main === module) {
   finalizeFork(parseArgs(process.argv.slice(2))).catch(error => { console.error(error.message); process.exitCode = 1; });
 }
 module.exports = { finalizeFork, validateDraft, validateProvenance, verifyChecksums, writeChecksums, allowedName, parseArgs,
-  assertTag, assertSource, assertNewerRelease, validateSignedResult, findReleaseByTag, verifyUpdater };
+  assertTag, assertSource, assertNewerRelease, validateSignedResult, findReleaseByTag, verifyUpdater, ARM64_RELEASE, forkReleaseScope, macOutputNames, assertArm64Assets };

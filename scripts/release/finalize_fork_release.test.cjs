@@ -5,7 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const test = require('node:test');
 const { finalizeFork, validateDraft, validateProvenance, verifyChecksums, writeChecksums, allowedName, parseArgs,
-  assertTag, assertNewerRelease, validateSignedResult, findReleaseByTag } = require('./finalize_fork_release.cjs');
+  assertTag, assertNewerRelease, validateSignedResult, findReleaseByTag, ARM64_RELEASE } = require('./finalize_fork_release.cjs');
 
 const source = 'a'.repeat(40);
 const controller = 'b'.repeat(40);
@@ -132,9 +132,15 @@ function finalizerFixture(t, overrides = {}) {
     'Cockpit.Tools_1.3.79_amd64.AppImage', 'Cockpit.Tools_1.3.79_amd64.deb', 'Cockpit.Tools-1.3.79-1.x86_64.rpm',
     'Cockpit.Tools_1.3.79_aarch64.AppImage', 'Cockpit.Tools_1.3.79_arm64.deb', 'Cockpit.Tools-1.3.79-1.aarch64.rpm',
   ];
-  for (const name of names) { const file = path.join(remote, name); fs.writeFileSync(file, `built ${name}`); fakeSign(file); }
-  for (const arch of ['aarch64', 'x64', 'universal']) fs.writeFileSync(path.join(remote, `Cockpit.Tools_1.3.79_${arch}.dmg`), `built ${arch} dmg`);
-  fs.writeFileSync(path.join(remote, 'Fork-build.json'), JSON.stringify(provenance));
+  const arm64 = overrides.profile === ARM64_RELEASE.profile;
+  for (const name of arm64 ? names.slice(0, 1) : names) { const file = path.join(remote, name); fs.writeFileSync(file, `built ${name}`); fakeSign(file); }
+  for (const arch of arm64 ? ARM64_RELEASE.arches : ['aarch64', 'x64', 'universal']) fs.writeFileSync(path.join(remote, `Cockpit.Tools_1.3.79_${arch}.dmg`), `built ${arch} dmg`);
+  if (arm64) {
+    for (const name of ['latest.json', `latest-${ARM64_RELEASE.targets[0]}.json`]) {
+      fs.writeFileSync(path.join(remote, name), '{}');
+    }
+  }
+  fs.writeFileSync(path.join(remote, 'Fork-build.json'), JSON.stringify({ ...provenance, profile: overrides.profile }));
   writeChecksums(remote);
   fakeSign(path.join(remote, 'SHA256SUMS.txt'));
   const config = { version: '1.3.79', identifier: 'com.example.cockpit', plugins: { updater: {
@@ -204,8 +210,10 @@ function finalizerFixture(t, overrides = {}) {
       return '';
     }
     if (exe === process.execPath && args[0].endsWith('build_merged_latest_json.cjs')) {
-      fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({ version: '1.3.79', platforms: {} }));
-      return '';
+      const result = require('node:child_process').spawnSync(exe, args, { encoding: 'utf8' });
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout;
     }
     if (exe === process.execPath && args[0].endsWith('verify_published_updater_manifests.cjs')) {
       assert.equal(published, true);
@@ -255,6 +263,21 @@ test('the complete finalizer verifies all three Mac outputs and uploads before p
   assert.equal(f.commandCalls.filter(([exe, args]) => exe === 'gh' && args[0] === 'api' && args[2] === 'PATCH').length, 1);
   const evidence = JSON.parse(fs.readFileSync(path.join(f.remote, 'Apple-notarization.json')));
   assert.equal(evidence.builds.length, 3);
+  verifyChecksums(f.remote);
+});
+
+test('Apple Silicon drafts sign and publish only arm64 with both arm64 updater keys', async t => {
+  const f = finalizerFixture(t, { profile: ARM64_RELEASE.profile });
+  const result = await finalizeFork(f.options, f.deps);
+  assert.equal(result.published, true);
+  assert.deepEqual(f.state().signedArchs, ['aarch64']);
+  assert.deepEqual(fs.readdirSync(f.remote).filter(name => name.startsWith('latest')).sort(),
+    ['latest-darwin-aarch64-app.json', 'latest.json']);
+  const legacy = JSON.parse(fs.readFileSync(path.join(f.remote, 'latest.json')));
+  assert.deepEqual(Object.keys(legacy.platforms), ['darwin-aarch64', 'darwin-aarch64-app']);
+  assert.equal(legacy.platforms['darwin-aarch64'].url, legacy.platforms['darwin-aarch64-app'].url);
+  const [, check] = f.commandCalls.find(([, args]) => args[0].endsWith('verify_published_updater_manifests.cjs'));
+  assert.equal(check[check.indexOf('--targets') + 1], 'darwin-aarch64-app');
   verifyChecksums(f.remote);
 });
 

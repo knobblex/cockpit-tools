@@ -91,9 +91,6 @@ test("trusted main CI and release jobs share caches, with correct platform separ
   const cache = fs.readFileSync(path.join(__dirname, "../../.github/actions/host-build-cache/action.yml"), "utf8");
   assert.match(ci, /push:\s+branches:[\s\S]*?- "main"/);
   assert.match(ci, /uses: \.\/.github\/actions\/host-build-cache\s+with:\s+target: \$\{\{ matrix.cache_target \}\}/);
-  for (const target of ["windows", "macos-aarch64", "macos-x86_64", "linux-x86_64", "linux-aarch64"]) {
-    assert.ok(ci.includes(`cache_target: "${target}"`));
-  }
   assert.match(cache, /shared-key: host-release-v2-\$\{\{ inputs.target \}\}/);
   assert.match(cache, /workspaces: "\. -> target"/);
   assert.match(cache, /cache-workspace-crates: "false"/);
@@ -140,8 +137,33 @@ test("reusable build matrix tests and bundles exactly the unprivileged candidate
   }
   assert.match(ci, /group: build-matrix-.*inputs.source_ref/);
   assert.match(ci, /cargo test --manifest-path tests\/codex-seat-rotation\/Cargo.toml --locked/);
-  assert.match(ci, /needs: \[preflight-locales, preflight-typecheck, preflight-tests, preflight-ts-windows\]/);
+  assert.match(ci, /needs: \[preflight-locales, preflight-typecheck, preflight-tests, preflight-ts-windows, build-targets\]/);
   assert.match(ci, /name: bundles-\$\{\{ matrix.label \}\}/);
+});
+
+test('the Fork packages only native Apple Silicon and general CI still has all six targets', () => {
+  const ci = fs.readFileSync(path.join(__dirname, '../../.github/workflows/build-matrix.yml'), 'utf8');
+  const select = ci.match(/node <<'NODE' >> "\$GITHUB_OUTPUT"\n((?: {10}.*\n)+?) {10}NODE/)[1]
+    .replace(/^ {10}/gm, '');
+  for (const [fork, labels] of [
+    ['true', ['macos-aarch64']],
+    ['false', ['macos-aarch64', 'macos-x86_64', 'macos-universal', 'ubuntu-22.04', 'ubuntu-24.04-arm', 'windows-latest']],
+  ]) {
+    const result = spawnSync(process.execPath, ['-e', select], {
+      encoding: 'utf8', env: { ...process.env, FORK_MACOS: fork },
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    const matrix = JSON.parse(result.stdout.trim().replace(/^matrix=/, ''));
+    assert.deepEqual(matrix.include.map(({ label }) => label), labels);
+    assert.equal(matrix.include[0].args, '--target aarch64-apple-darwin');
+    const cacheTargets = ['macos-aarch64', 'macos-x86_64', 'macos-universal', 'linux-x86_64', 'linux-aarch64', 'windows'];
+    assert.deepEqual(matrix.include.map(({ cache_target }) => cache_target), cacheTargets.slice(0, labels.length));
+  }
+  assert.match(ci, /preflight-ts-windows:\s+if: github.repository != 'knobblex\/cockpit-tools' && !inputs.fork_release/);
+  const publish = fs.readFileSync(path.join(__dirname, '../../.github/workflows/fork-publish.yml'), 'utf8');
+  assert.match(publish, /name: bundles-macos-aarch64/);
+  assert.doesNotMatch(publish, /bundles-(?:windows|ubuntu|macos-(?:universal|x86_64))/);
 });
 
 // Execute the actual workflow shell steps with fake external commands. This

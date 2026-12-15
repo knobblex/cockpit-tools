@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       fork_release:
-        description: Include macOS updater archives for the fork publisher.
+        description: Build the Apple Silicon package and updater archive for the fork publisher.
         required: false
         type: boolean
         default: false
@@ -119,6 +119,7 @@ jobs:
 
 
   preflight-ts-windows:
+    if: github.repository != 'knobblex/cockpit-tools' && !inputs.fork_release
     name: "🪟 Preflight: TypeScript Tests"
     runs-on: windows-latest
     permissions:
@@ -142,46 +143,48 @@ jobs:
       - name: 🧪 TypeScript regression tests
         run: npm test
 
+  build-targets:
+    name: Select build targets
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Select the packaging matrix
+        id: select
+        env:
+          FORK_MACOS: ${{ inputs.fork_release || github.repository == 'knobblex/cockpit-tools' }}
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const mac = (label, target) => ({
+            label, cache_target: label, platform: 'macos-latest',
+            args: `--target ${target}`, release_dir: `target/${target}/release`,
+          });
+          const desktop = (platform, cache_target) => ({
+            label: platform, cache_target, platform, args: '', release_dir: 'target/release',
+          });
+          const appleSilicon = mac('macos-aarch64', 'aarch64-apple-darwin');
+          const include = process.env.FORK_MACOS === 'true' ? [appleSilicon] : [
+            appleSilicon,
+            mac('macos-x86_64', 'x86_64-apple-darwin'),
+            mac('macos-universal', 'universal-apple-darwin'),
+            desktop('ubuntu-22.04', 'linux-x86_64'),
+            desktop('ubuntu-24.04-arm', 'linux-aarch64'),
+            desktop('windows-latest', 'windows'),
+          ];
+          console.log(`matrix=${JSON.stringify({ include })}`);
+          NODE
+
   build:
     name: "🏗️ Build: ${{ matrix.label }}"
-    needs: [preflight-locales, preflight-typecheck, preflight-tests, preflight-ts-windows]
+    needs: [preflight-locales, preflight-typecheck, preflight-tests, preflight-ts-windows, build-targets]
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ${{ matrix.platform }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - label: "macos-aarch64"
-            cache_target: "macos-aarch64"
-            platform: "macos-latest"
-            args: "--target aarch64-apple-darwin"
-            release_dir: "target/aarch64-apple-darwin/release"
-          - label: "macos-x86_64"
-            cache_target: "macos-x86_64"
-            platform: "macos-latest"
-            args: "--target x86_64-apple-darwin"
-            release_dir: "target/x86_64-apple-darwin/release"
-          - label: "macos-universal"
-            cache_target: "macos-universal"
-            platform: "macos-latest"
-            args: "--target universal-apple-darwin"
-            release_dir: "target/universal-apple-darwin/release"
-          - label: "ubuntu-22.04"
-            cache_target: "linux-x86_64"
-            platform: "ubuntu-22.04"
-            args: ""
-            release_dir: "target/release"
-          - label: "ubuntu-24.04-arm"
-            cache_target: "linux-aarch64"
-            platform: "ubuntu-24.04-arm"
-            args: ""
-            release_dir: "target/release"
-          - label: "windows-latest"
-            cache_target: "windows"
-            platform: "windows-latest"
-            args: ""
-            release_dir: "target/release"
+      matrix: ${{ fromJSON(needs.build-targets.outputs.matrix) }}
 
     steps:
       - name: 📥 Checkout repository
@@ -200,7 +203,7 @@ jobs:
       - name: 🦀 Rust setup
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.label == 'macos-aarch64' && 'aarch64-apple-darwin' || matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: 💾 Host build cache
         uses: ./.github/actions/host-build-cache
@@ -359,7 +362,7 @@ jobs:
             warnings-${{ matrix.label }}.txt
 
       - name: 📦 Prepare macOS updater archive
-        if: inputs.fork_release && (matrix.label == 'macos-aarch64' || matrix.label == 'macos-x86_64')
+        if: inputs.fork_release && matrix.label == 'macos-aarch64'
         shell: bash
         run: |
           set -euo pipefail

@@ -10,14 +10,14 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { validateDraft, validateProvenance, findReleaseByTag, allowedName, assertTag, assertNewerRelease,
-  assertSource, verifyUpdater } = require('./finalize_fork_release.cjs');
+  assertSource, verifyUpdater, ARM64_RELEASE, forkReleaseScope, macOutputNames, assertArm64Assets } = require('./finalize_fork_release.cjs');
 const { TARGET_SPECS } = require('./build_target_latest_json.cjs');
 
 const REPO = 'knobblex/cockpit-tools';
 const ROOT = path.resolve(__dirname, '../..');
-const ARCHES = ['aarch64', 'x64', 'universal'];
 const TARGETS = Object.keys(TARGET_SPECS);
 const TAG_VERSION = /^fork-v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
 const CHECKSUM_FILES = ['SHA256SUMS.txt', 'SHA256SUMS.txt.sig'];
@@ -77,17 +77,17 @@ function parseChecksums(text) {
 }
 
 function validateNotarization(document, expected) {
-  const { version, source, team, identity, identifier, checksums } = expected;
+  const { version, source, team, identity, identifier, checksums, arches = forkReleaseScope().arches } = expected;
   if (!document || document.schema !== 1 || document.version !== version || document.source !== source) {
     throw new Error('Apple notarization record does not match this release');
   }
-  if (!Array.isArray(document.builds) || document.builds.length !== ARCHES.length) {
-    throw new Error('Apple notarization record must cover exactly three architectures');
+  if (!Array.isArray(document.builds) || document.builds.length !== arches.length) {
+    throw new Error(`Apple notarization record must cover exactly: ${arches.join(', ')}`);
   }
   const seen = new Set();
   for (const build of document.builds) {
     const arch = build?.arch;
-    if (!ARCHES.includes(arch) || seen.has(arch)) throw new Error('Apple notarization record has an unexpected architecture');
+    if (!arches.includes(arch) || seen.has(arch)) throw new Error('Apple notarization record has an unexpected architecture');
     seen.add(arch);
     if (build.version !== version || !build.team || !build.identity || !build.bundleIdentifier) {
       throw new Error(`Incomplete Apple receipt for ${arch}`);
@@ -100,7 +100,11 @@ function validateNotarization(document, expected) {
         throw new Error(`Missing accepted Apple submission for ${arch}`);
       }
     }
-    if (!Array.isArray(build.outputs) || build.outputs.length === 0) throw new Error(`Apple receipt for ${arch} lists no signed outputs`);
+    const names = macOutputNames(version, arch);
+    if (!Array.isArray(build.outputs) || build.outputs.length !== names.length
+        || names.some(name => !build.outputs.some(output => output?.name === name))) {
+      throw new Error(`Apple receipt for ${arch} does not cover the DMG and its expected updater assets`);
+    }
     // Bind the file Apple notarized to the file uploaded to the release: the
     // receipt hash must equal the hash in the signed checksum list.
     for (const output of build.outputs) {
@@ -111,8 +115,6 @@ function validateNotarization(document, expected) {
         throw new Error(`Published asset ${output.name} differs from the notarized file`);
       }
     }
-    const dmgName = `Cockpit.Tools_${version}_${arch}.dmg`;
-    if (!build.outputs.some(output => output.name === dmgName)) throw new Error(`Apple receipt for ${arch} does not cover ${dmgName}`);
   }
   const receiptTeams = new Set(document.builds.map(build => build.team));
   if (receiptTeams.size !== 1) throw new Error('Apple receipts disagree on the signing team');
@@ -192,6 +194,10 @@ async function publishSignedDraft(options, dependencies = {}) {
   fs.writeFileSync(publicKey, Buffer.from(config.plugins.updater.pubkey, 'base64'));
   verifyUpdater(path.join(meta, 'SHA256SUMS.txt'), publicKey, attempt, commandRun);
 
+  for (const name of ['Fork-build.json', 'Apple-notarization.json']) {
+    const digest = createHash('sha256').update(fs.readFileSync(path.join(meta, name))).digest('hex');
+    if (digest !== checksums.get(name)) throw new Error(`${name} does not match the signed checksum list`);
+  }
   const provenance = JSON.parse(fs.readFileSync(path.join(meta, 'Fork-build.json'), 'utf8'));
   for (const [option, value] of Object.entries({ expectedRunId: provenance.runId,
     expectedRunAttempt: provenance.runAttempt, expectedControllerSha: provenance.controller })) {
@@ -205,15 +211,19 @@ async function publishSignedDraft(options, dependencies = {}) {
     throw new Error('Draft updater identity differs from the trusted build controller');
   }
 
+  const { arches, targets } = forkReleaseScope(provenance.profile);
+  if (provenance.profile === ARM64_RELEASE.profile) {
+    assertArm64Assets(release.assets.map(({ name }) => name), version, { requireReceipt: true });
+  }
   validateNotarization(JSON.parse(fs.readFileSync(path.join(meta, 'Apple-notarization.json'), 'utf8')), {
-    version, source, team: options.team, identity: options.identity, identifier: config.identifier, checksums,
+    version, source, team: options.team, identity: options.identity, identifier: config.identifier, checksums, arches,
   });
   validateAssets(release, checksums);
   console.log('Signed checksum list, Apple receipts and asset digests all agree.');
 
   if (alreadyPublished) {
     console.log(`${tag} is already published; verifying its manifests only.`);
-    verifyPublishedActions(commandRun, version, tag);
+    verifyPublishedActions(commandRun, version, tag, targets);
     return { published: false, alreadyPublished: true, version, tag };
   }
 
@@ -228,23 +238,23 @@ async function publishSignedDraft(options, dependencies = {}) {
 
   const patchArgs = ['api', '--method', 'PATCH', `repos/${REPO}/${releaseEndpoint}`];
   if (options.notesFile) patchArgs.push('-F', `body=@${path.resolve(options.notesFile)}`);
-  patchArgs.push('-F', 'draft=false', '-F', 'prerelease=false', '-f', 'make_latest=true');
+  patchArgs.push('-f', `tag_name=${tag}`, '-F', 'draft=false', '-F', 'prerelease=false', '-f', 'make_latest=true');
   const published = JSON.parse(commandRun('gh', patchArgs));
-  if (published.draft !== false || published.prerelease !== false) throw new Error('Release did not become public');
+  if (published.tag_name !== tag || published.draft !== false || published.prerelease !== false) throw new Error('Release did not become public');
   if (JSON.stringify(assetSnapshot(published)) !== JSON.stringify(assetSnapshot(release))) {
     throw new Error('Published assets differ from the verified draft');
   }
   console.log(`Published https://github.com/${REPO}/releases/tag/${tag}`);
 
-  verifyPublishedActions(commandRun, version, tag);
+  verifyPublishedActions(commandRun, version, tag, targets);
   return { published: true, alreadyPublished: false, version, tag };
 }
 
-function verifyPublishedActions(commandRun, version, tag) {
+function verifyPublishedActions(commandRun, version, tag, targets) {
   commandRun(process.execPath, [path.join(__dirname, 'verify_published_updater_manifests.cjs'),
     '--version', version, '--repo', REPO,
     '--release-base-url', `https://github.com/${REPO}/releases/download/${tag}`,
-    '--targets', TARGETS.join(','), '--legacy'], { timeout: 10 * 60_000, stdio: 'inherit' });
+    '--targets', targets.join(','), '--legacy'], { timeout: 10 * 60_000, stdio: 'inherit' });
 }
 
 if (require.main === module) {

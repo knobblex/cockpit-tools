@@ -50,6 +50,8 @@ function uploadedAssets() {
   return assets;
 }
 
+const { assertArm64Assets, ARM64_RELEASE } = require('./finalize_fork_release.cjs');
+
 const expected = { version, source, team, identity, identifier, checksums };
 
 test('checksum lists reject duplicates, malformed lines and self-reference', () => {
@@ -73,7 +75,7 @@ test('a complete notarization record binds every signed output to the checksum l
 test('notarization records from another release, team or architecture set are rejected', () => {
   assert.throws(() => validateNotarization(receipt({ source: 'b'.repeat(40) }), expected), /does not match this release/);
   assert.throws(() => validateNotarization(receipt({ schema: 2 }), expected), /does not match this release/);
-  assert.throws(() => validateNotarization(receipt({ builds: [] }), expected), /exactly three architectures/);
+  assert.throws(() => validateNotarization(receipt({ builds: [] }), expected), /must cover exactly/);
   const duplicated = receipt();
   duplicated.builds[2] = buildFor('aarch64');
   assert.throws(() => validateNotarization(duplicated, expected), /unexpected architecture/);
@@ -131,4 +133,20 @@ test('asset snapshots detect a release mutated after verification', () => {
   assert.deepEqual(assetSnapshot(make('sha256:aa')), assetSnapshot(make('sha256:aa')));
   assert.notDeepEqual(assetSnapshot(make('sha256:aa')), assetSnapshot(make('sha256:bb')));
   assert.notDeepEqual(assetSnapshot(make('sha256:aa')), assetSnapshot(make('sha256:cc')));
+});
+
+test('Apple Silicon publication needs the notarized archive and excludes other platform assets', () => {
+  const arm64 = buildFor('aarch64');
+  const builds = [arm64];
+  const armExpected = { ...expected, arches: ARM64_RELEASE.arches };
+  assert.doesNotThrow(() => validateNotarization(receipt({ builds }), armExpected));
+  assert.throws(() => validateNotarization(receipt(), armExpected), /must cover exactly/);
+  assert.throws(() => validateNotarization(receipt({ builds: [{ ...arm64, outputs: arm64.outputs.slice(0, 1) }] }),
+    armExpected), /expected updater assets/);
+  const names = [arm64.outputs[0].name, arm64.outputs[1].name, `${arm64.outputs[1].name}.sig`,
+    'latest.json', 'latest-darwin-aarch64-app.json', 'Fork-build.json', 'Apple-notarization.json',
+    'SHA256SUMS.txt', 'SHA256SUMS.txt.sig'];
+  assert.doesNotThrow(() => assertArm64Assets(names, version, { requireReceipt: true }));
+  assert.throws(() => assertArm64Assets(names.slice(1), version), /missing a required asset/);
+  assert.throws(() => assertArm64Assets([...names, 'Cockpit.Tools_x64.app.tar.gz'], version), /unexpected asset/);
 });
