@@ -1,7 +1,7 @@
 {
   "name": "cockpit-tools",
   "private": true,
-  "version": "1.6.11",
+  "version": "1.6.21",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -68,7 +68,7 @@
     "vite": "^7.0.4"
   },
   "forkUpstream": {
-    "version": "1.6.1",
-    "commit": "3b8ad24d63a8f141fc6739b007a1ac663453a84b"
+    "version": "1.6.2",
+    "commit": "d28f49ecc2b7bcc1d876129cc91e0962b2906c79"
   }
 }
