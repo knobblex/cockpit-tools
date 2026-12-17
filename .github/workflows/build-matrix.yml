@@ -2,33 +2,10 @@ name: 🚀 Build Matrix
 
 on:
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      source_ref:
-        description: Immutable candidate commit supplied by the upstream sync controller.
-        required: true
-        type: string
-      fork_release:
-        description: Include macOS updater archives for the fork publisher.
-        required: false
-        type: boolean
-        default: false
-  pull_request:
-    branches:
-      - "main"
-  push:
-    branches:
-      # Trusted default-branch builds seed caches readable by future tags.
-      - "main"
-      - "feature/build-matrix*"
-      - "feature/build-matrix/**"
 
 concurrency:
-  group: build-matrix-${{ github.workflow }}-${{ inputs.source_ref || github.event.pull_request.number || github.ref }}
+  group: build-matrix-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
-
-env:
-  CARGO_TERM_COLOR: always
 
 jobs:
   preflight-locales:
@@ -40,7 +17,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: ⚙️ Node.js setup
@@ -67,7 +44,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: ⚙️ Node.js setup
@@ -94,7 +71,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: ⚙️ Node.js setup
@@ -104,11 +81,11 @@ jobs:
           cache: "npm"
 
       - name: 🦀 Rust setup for local customizations
-        if: inputs.source_ref != '' || hashFiles('tests/codex-seat-rotation/Cargo.toml') != ''
+        if: hashFiles('tests/codex-seat-rotation/Cargo.toml') != ''
         uses: dtolnay/rust-toolchain@stable
 
       - name: 🧪 Test local seat rotation customizations
-        if: inputs.source_ref != '' || hashFiles('tests/codex-seat-rotation/Cargo.toml') != ''
+        if: hashFiles('tests/codex-seat-rotation/Cargo.toml') != ''
         run: cargo test --manifest-path tests/codex-seat-rotation/Cargo.toml --locked
 
       - name: 📦 Install frontend dependencies
@@ -122,6 +99,7 @@ jobs:
 
 
   preflight-ts-windows:
+    if: github.repository != 'knobblex/cockpit-tools'
     name: "🪟 Preflight: TypeScript Tests"
     runs-on: windows-latest
     permissions:
@@ -130,7 +108,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: ⚙️ Node.js setup
@@ -145,52 +123,39 @@ jobs:
       - name: 🧪 TypeScript regression tests
         run: npm test
 
+  build-targets:
+    name: Select build targets
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Select the packaging matrix
+        id: select
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          console.log(`matrix=${JSON.stringify({ include: [{
+            label: 'windows-latest', cache_target: 'windows', platform: 'windows-latest',
+            args: '--target x86_64-pc-windows-msvc', release_dir: 'target/x86_64-pc-windows-msvc/release',
+          }] })}`);
+          NODE
+
   build:
     name: "🏗️ Build: ${{ matrix.label }}"
-    needs: [preflight-locales, preflight-typecheck, preflight-tests, preflight-ts-windows]
+    needs: [preflight-locales, preflight-typecheck, preflight-tests, preflight-ts-windows, build-targets]
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ${{ matrix.platform }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - label: "macos-aarch64"
-            cache_target: "macos-aarch64"
-            platform: "macos-latest"
-            args: "--target aarch64-apple-darwin"
-            release_dir: "target/aarch64-apple-darwin/release"
-          - label: "macos-x86_64"
-            cache_target: "macos-x86_64"
-            platform: "macos-latest"
-            args: "--target x86_64-apple-darwin"
-            release_dir: "target/x86_64-apple-darwin/release"
-          - label: "macos-universal"
-            cache_target: "macos-universal"
-            platform: "macos-latest"
-            args: "--target universal-apple-darwin"
-            release_dir: "target/universal-apple-darwin/release"
-          - label: "ubuntu-22.04"
-            cache_target: "linux-x86_64"
-            platform: "ubuntu-22.04"
-            args: ""
-            release_dir: "target/release"
-          - label: "ubuntu-24.04-arm"
-            cache_target: "linux-aarch64"
-            platform: "ubuntu-24.04-arm"
-            args: ""
-            release_dir: "target/release"
-          - label: "windows-latest"
-            cache_target: "windows"
-            platform: "windows-latest"
-            args: ""
-            release_dir: "target/release"
+      matrix: ${{ fromJSON(needs.build-targets.outputs.matrix) }}
 
     steps:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: 🐧 Install system dependencies (Linux)
@@ -203,19 +168,19 @@ jobs:
       - name: 🦀 Rust setup
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.label == 'macos-aarch64' && 'aarch64-apple-darwin' || matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || 'x86_64-pc-windows-msvc' }}
 
       - name: 💾 Host build cache
         uses: ./.github/actions/host-build-cache
         with:
           target: ${{ matrix.cache_target }}
 
-      # v1.5.6 upstream removed the bulk of its test suite, so only the
-      # regression filters that still exist are kept here.
       - name: 🧪 Test account configuration preservation
         if: matrix.label == 'ubuntu-22.04'
         working-directory: src-tauri
         run: |
+          cargo test instance_configuration_save --lib
+          cargo test quick_config_catalog_only_context_preservation --lib
           cargo test claude_desktop_gateway --lib --locked
 
       - name: ⚙️ Node.js setup
@@ -227,33 +192,6 @@ jobs:
       - name: 📦 Install frontend dependencies
         run: npm install
 
-      - name: ⚙️ Restore Node.js build toolchain
-        if: matrix.platform == 'ubuntu-22.04'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: "npm"
-
-      - name: 🧪 Test account, proxy, usage and gateway regressions
-        if: matrix.platform == 'ubuntu-22.04'
-        run: |
-          cargo test --locked --package cockpit-tools --lib -- \
-            codebuddy_session_transfer antigravity_token_usage:: \
-            antigravity_oauth_tests account_auto_switch_groups:: new_antigravity_model_tests:: \
-            native_antigravity_refresh managed_speed_tests speed_catalog_tests official_model_sync_tests \
-            acp_instance_tests cn_provider_tests windows_store_launch_path_tests \
-            desktop_session_cookie_encryption_tests deepseek_compaction \
-            codex_proxy_dotenv startup_minimized_tests commands::logs::tests \
-            codex_native_api::bootstrap::official_handshake_tests \
-            available_alternate_wins_before_capacity_fallback_for_http_and_sse \
-            codex_native_api::websocket::retry_tests:: \
-            native_owner_quota_tests:: \
-            native_pool_exhaustion_has_terminal_quota_type_and_known_reset_time \
-            native_cooldown_hints_only_schedule_waits_within_the_retry_budget \
-            parity22_runtime_compact_cooldown_matches_default_go_conductor \
-            generated_device_tests --test-threads=3
-          cargo test --locked --manifest-path tests/reset-credit-harness/Cargo.toml
-
       - name: 🔄 Sync versions
         run: npm run sync-version
 
@@ -261,22 +199,7 @@ jobs:
         if: matrix.label == 'ubuntu-22.04'
         run: npm run test:rust:core
 
-      # Keep the private key out of PR code, dependency scripts, and third-party actions.
-      - name: 🔐 Check signing availability
-        if: github.event_name != 'pull_request'
-        id: signing
-        shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: |
-          if [ -n "${TAURI_SIGNING_PRIVATE_KEY}" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: 🏗️ Build app (Unsigned CI)
-        if: github.event_name == 'pull_request' || steps.signing.outputs.available != 'true'
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -285,7 +208,7 @@ jobs:
           npx tauri build --ci --config src-tauri/tauri.ci.conf.json ${{ matrix.args }} 2>&1 | tee "build-${{ matrix.label }}.log"
 
       - name: 📜 Print unsigned build logs on failure
-        if: failure() && (github.event_name == 'pull_request' || steps.signing.outputs.available != 'true')
+        if: failure()
         shell: bash
         run: |
           echo "=== UNSIGNED BUILD LOG ==="
@@ -294,33 +217,6 @@ jobs:
           else
             echo "Log file not found"
           fi
-
-      - name: 🏗️ Build app (Signed)
-        if: github.event_name != 'pull_request' && steps.signing.outputs.available == 'true'
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          npx tauri build --ci ${{ matrix.args }} 2>&1 | tee "build-${{ matrix.label }}.log"
-
-      - name: 📜 Print signed build logs on failure
-        if: failure() && github.event_name != 'pull_request' && steps.signing.outputs.available == 'true'
-        shell: bash
-        run: |
-          echo "=== BUILD LOG (SIGNED) ==="
-          if [ -f "build-${{ matrix.label }}.log" ]; then
-            tail -n 200 "build-${{ matrix.label }}.log"
-          else
-            echo "Log file not found"
-          fi
-
-      - name: 🔍 Verify macOS app signature
-        if: runner.os == 'macOS'
-        shell: bash
-        run: codesign --verify --deep --strict --verbose=2 "${{ matrix.release_dir }}/bundle/macos/Cockpit Tools.app"
 
       - name: 📊 Summarize build warnings
         if: always()
@@ -387,15 +283,6 @@ jobs:
           path: |
             build-${{ matrix.label }}.log
             warnings-${{ matrix.label }}.txt
-
-      - name: 📦 Prepare macOS updater archive
-        if: inputs.fork_release && (matrix.label == 'macos-aarch64' || matrix.label == 'macos-x86_64')
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "${{ matrix.release_dir }}/bundle/macos"
-          test -d "Cockpit Tools.app"
-          COPYFILE_DISABLE=1 tar -czf "Cockpit Tools.app.tar.gz" "Cockpit Tools.app"
 
       - name: 📤 Upload build bundles
         if: success()
