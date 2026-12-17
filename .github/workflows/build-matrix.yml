@@ -17,7 +17,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: 9d36df62930a68ae9327494b793b6291946d7c1d
           persist-credentials: false
 
       - name: ⚙️ Node.js setup
@@ -44,7 +44,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: 9d36df62930a68ae9327494b793b6291946d7c1d
           persist-credentials: false
 
       - name: ⚙️ Node.js setup
@@ -71,7 +71,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: 9d36df62930a68ae9327494b793b6291946d7c1d
           persist-credentials: false
 
       - name: ⚙️ Node.js setup
@@ -108,7 +108,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: 9d36df62930a68ae9327494b793b6291946d7c1d
           persist-credentials: false
 
       - name: ⚙️ Node.js setup
@@ -155,7 +155,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: 9d36df62930a68ae9327494b793b6291946d7c1d
           persist-credentials: false
 
       - name: 🐧 Install system dependencies (Linux)
