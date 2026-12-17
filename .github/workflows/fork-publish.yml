@@ -92,12 +92,19 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: bundles-macos-aarch64
-          path: fork-bundles
+          path: fork-macos-bundles
+      - name: Download this run's completed Windows x64 build
+        uses: actions/download-artifact@v4
+        with:
+          name: bundles-windows-latest
+          path: fork-windows-bundles
       - name: Stage whitelisted files without executing them
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/release/stage_release_assets.cjs --platform macos --mac-arch aarch64 --assets-dir fork-bundles --output-dir release-assets
+          node scripts/release/stage_release_assets.cjs --platform macos --mac-arch aarch64 --assets-dir fork-macos-bundles --output-dir release-assets
+          node scripts/release/stage_release_assets.cjs --platform windows --assets-dir fork-windows-bundles --output-dir staged-windows
+          cp staged-windows/* release-assets/
           node -e 'const f=require("fs");const c=JSON.parse(f.readFileSync("src-tauri/tauri.conf.json"));f.writeFileSync(process.env.RUNNER_TEMP+"/fork-updater.pub",Buffer.from(c.plugins.updater.pubkey,"base64"));'
       - name: Sign updater assets and verify the configured public key
         shell: bash
@@ -107,20 +114,23 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$TAURI_PRIVATE_KEY" || { echo 'FORK_UPDATER_PRIVATE_KEY is missing'; exit 1; }
-          archive="release-assets/$(node -p 'require("./scripts/release/finalize_fork_release.cjs").macOutputNames(process.env.VERSION, "aarch64")[1]')"
-          node "$RUNNER_TEMP/fork-signer/node_modules/@tauri-apps/cli/tauri.js" signer sign "$archive"
-          base64 --decode "$archive.sig" > "$RUNNER_TEMP/fork-signature"
-          minisign -Vm "$archive" -p "$RUNNER_TEMP/fork-updater.pub" -x "$RUNNER_TEMP/fork-signature" -q
+          updater_files="$(node -p 'const {macOutputNames, windowsOutputNames} = require("./scripts/release/finalize_fork_release.cjs"); [macOutputNames(process.env.VERSION, "aarch64")[1], ...windowsOutputNames(process.env.VERSION)].join("\n")')"
+          while IFS= read -r name; do
+            file="release-assets/$name"
+            node "$RUNNER_TEMP/fork-signer/node_modules/@tauri-apps/cli/tauri.js" signer sign "$file"
+            base64 --decode "$file.sig" > "$RUNNER_TEMP/fork-signature"
+            minisign -Vm "$file" -p "$RUNNER_TEMP/fork-updater.pub" -x "$RUNNER_TEMP/fork-signature" -q
+          done <<< "$updater_files"
       - name: Generate draft manifests and build provenance
         shell: bash
         run: |
           set -euo pipefail
           printf 'Fork version %s. Source commit: %s. Awaiting Apple signing and notarization on GitHub Actions.\n' "$VERSION" "$SOURCE_SHA" > "$RUNNER_TEMP/fork-notes.md"
           published_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          targets="$(node -p 'require("./scripts/release/finalize_fork_release.cjs").ARM64_RELEASE.targets.join(",")')"
+          targets="$(node -p 'require("./scripts/release/finalize_fork_release.cjs").DESKTOP_RELEASE.targets.join(",")')"
           node scripts/release/build_target_latest_json.cjs --version "$VERSION" --tag "$TAG" --repo "$GITHUB_REPOSITORY" --assets-dir release-assets --notes-file "$RUNNER_TEMP/fork-notes.md" --published-at "$published_at" --targets "$targets" --output-dir release-assets
           node scripts/release/build_merged_latest_json.cjs --version "$VERSION" --tag "$TAG" --repo "$GITHUB_REPOSITORY" --assets-dir release-assets --notes-file "$RUNNER_TEMP/fork-notes.md" --published-at "$published_at" --targets "$targets" --output release-assets/latest.json
-          node -e 'const fs=require("node:fs");const {ARM64_RELEASE}=require("./scripts/release/finalize_fork_release.cjs");fs.writeFileSync("release-assets/Fork-build.json",JSON.stringify({schema:1,profile:ARM64_RELEASE.profile,repository:process.env.GITHUB_REPOSITORY,source:process.env.SOURCE_SHA,controller:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,version:process.env.VERSION},null,2)+"\n")'
+          node -e 'const fs=require("node:fs");const {DESKTOP_RELEASE}=require("./scripts/release/finalize_fork_release.cjs");fs.writeFileSync("release-assets/Fork-build.json",JSON.stringify({schema:1,profile:DESKTOP_RELEASE.profile,repository:process.env.GITHUB_REPOSITORY,source:process.env.SOURCE_SHA,controller:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,version:process.env.VERSION},null,2)+"\n")'
           (cd release-assets && sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS.txt")
           cp "$RUNNER_TEMP/SHA256SUMS.txt" release-assets/SHA256SUMS.txt
       - name: Sign the build provenance and complete asset inventory
@@ -139,14 +149,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node -e 'require("./scripts/release/finalize_fork_release.cjs").assertArm64Assets(require("node:fs").readdirSync("release-assets"), process.env.VERSION)'
+          node -e 'const {assertForkReleaseAssets, DESKTOP_RELEASE} = require("./scripts/release/finalize_fork_release.cjs"); assertForkReleaseAssets(require("node:fs").readdirSync("release-assets"), process.env.VERSION, DESKTOP_RELEASE.profile)'
           current="$(git ls-remote --refs origin refs/heads/codex/local-customizations | cut -f1)"
           test "$current" = "$SOURCE_SHA" || { echo 'Customization branch changed during the build'; exit 1; }
           if gh release view "$TAG" > /dev/null 2>&1; then
             test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true || { echo 'Release already published'; exit 1; }
             git fetch --no-tags origin "refs/tags/$TAG:refs/fork-publish/tag"
             test "$(git rev-parse 'refs/fork-publish/tag^{commit}')" = "$SOURCE_SHA" || { echo 'Draft tag points to another commit'; exit 1; }
-            gh release view "$TAG" --json assets --jq '[.assets[].name]' | node -e 'require("./scripts/release/finalize_fork_release.cjs").assertArm64Assets(JSON.parse(require("node:fs").readFileSync(0, "utf8")), process.env.VERSION, { partial: true })'
+            gh release view "$TAG" --json assets --jq '[.assets[].name]' | node -e 'const {assertForkReleaseAssets, DESKTOP_RELEASE} = require("./scripts/release/finalize_fork_release.cjs"); assertForkReleaseAssets(JSON.parse(require("node:fs").readFileSync(0, "utf8")), process.env.VERSION, DESKTOP_RELEASE.profile, { partial: true })'
           else
             existing_tag="$(git ls-remote --refs origin "refs/tags/$TAG" | cut -f1)"
             if [ -n "$existing_tag" ]; then

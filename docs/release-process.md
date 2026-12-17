@@ -163,9 +163,9 @@ GitHub 公共 latest 路由可能晚于 Release 状态变更。如果公开校�
 
 [`upstream_sync.cjs`](../scripts/release/upstream_sync.cjs) 校验上游版本标签、提交及其 `package.json.version`，并与本 Fork 的 `package.json.forkUpstream` 基线核对，拒绝上游降级或同版本替换。已合入的提交直接跳过；新版本先从当前定制分支创建 `sync/upstream-*` 候选，正常合并上游，保留本地修改。候选引用记录该上游提交与本地基线的尝试；候选准备或构建失败、取消时不启动晋升，已有尝试默认不重复打包。候选引用保留作排障证据，不用于正式发布。
 
-合并成功后，以不可变候选 SHA 调用 [Build Matrix](../.github/workflows/build-matrix.yml)，执行前置检查和定制席位轮换回归。Fork 的打包范围为 macOS Apple Silicon（arm64），生成 DMG 和应用内更新包。候选代码只有只读仓库权限和只读缓存，不继承签名 Secrets。控制脚本始终来自本次运行的默认分支提交，不能由候选代码替换。所有构建成功后，再核对候选身份及定制分支基线，以原子比较方式仅快进更新；构建期间有其他提交则停止，不覆盖新工作。
+合并成功后，以不可变候选 SHA 调用 [Build Matrix](../.github/workflows/build-matrix.yml)，执行前置检查和定制席位轮换回归。Fork 构建 macOS Apple Silicon DMG、应用内更新包和 Windows x64 MSI、NSIS EXE 安装包。候选代码只有只读仓库权限和只读缓存，不继承签名 Secrets。控制脚本始终来自本次运行的默认分支提交，不能由候选代码替换。所有构建成功后，再核对候选身份及定制分支基线，以原子比较方式仅快进更新；构建期间有其他提交则停止，不覆盖新工作。
 
-晋升后，[`fork-publish.yml`](../.github/workflows/fork-publish.yml) 复用已验证产物并创建绑定到源码提交的草稿。[`🍎 Fork Apple signing`](../.github/workflows/fork-apple-sign.yml) 校验来源和更新公钥，完成 Developer ID 签名、Apple 公证、票据附加和 Gatekeeper 校验，再对更新包和资产清单签名。[`publish_signed_draft.cjs`](../scripts/release/publish_signed_draft.cjs) 核对公证输出与签名清单的哈希，再公开草稿并检查应用内更新下载。清单与公证范围以签名后的 `Fork-build.json` 为准。
+晋升后，[`fork-publish.yml`](../.github/workflows/fork-publish.yml) 复用已验证产物，为各平台生成 Tauri 更新签名和清单，并创建绑定到源码提交的草稿。[`🍎 Fork Apple signing`](../.github/workflows/fork-apple-sign.yml) 校验来源和更新公钥，对 macOS 完成 Developer ID 签名、Apple 公证、票据附加和 Gatekeeper 校验，再更新 macOS 更新包签名及全平台资产清单。[`publish_signed_draft.cjs`](../scripts/release/publish_signed_draft.cjs) 核对公证输出与签名清单的哈希，再公开草稿并检查应用内更新下载。清单与公证范围以签名后的 `Fork-build.json` 为准。
 
 发布版本的唯一来源是 `package.json.version`，标签为 `fork-v<version>`；上游来源单独记录在 `package.json.forkUpstream`。Fork 版本以在上游补丁号末尾追加 `1` 为基础，例如上游 `1.3.78` 对应 Fork `1.3.781`；补丁号按十进制规范化，不保留前导零。同一上游基线的后续修订可继续递增 Fork 补丁号。同步新上游时，[版本策略](../scripts/release/fork-version.cjs)取该映射结果与当前 Fork 补丁号加一中的较大者，确保客户端只升级到更高版本。首次发布或重试构建时，在默认分支 Actions → **📦 Fork updater release** 手动运行。它对定制分支当前提交重新执行 Build Matrix；分支变化、版本降级或构建失败均停止。已有草稿只能续传指向相同提交的资产，公开版本不会被覆盖。
 

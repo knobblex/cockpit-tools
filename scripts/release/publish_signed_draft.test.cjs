@@ -50,7 +50,7 @@ function uploadedAssets() {
   return assets;
 }
 
-const { assertArm64Assets, ARM64_RELEASE } = require('./finalize_fork_release.cjs');
+const { assertForkReleaseAssets, ARM64_RELEASE, DESKTOP_RELEASE, windowsOutputNames } = require('./finalize_fork_release.cjs');
 
 const expected = { version, source, team, identity, identifier, checksums };
 
@@ -146,7 +146,13 @@ test('Apple Silicon publication needs the notarized archive and excludes other p
   const names = [arm64.outputs[0].name, arm64.outputs[1].name, `${arm64.outputs[1].name}.sig`,
     'latest.json', 'latest-darwin-aarch64-app.json', 'Fork-build.json', 'Apple-notarization.json',
     'SHA256SUMS.txt', 'SHA256SUMS.txt.sig'];
-  assert.doesNotThrow(() => assertArm64Assets(names, version, { requireReceipt: true }));
-  assert.throws(() => assertArm64Assets(names.slice(1), version), /missing a required asset/);
-  assert.throws(() => assertArm64Assets([...names, 'Cockpit.Tools_x64.app.tar.gz'], version), /unexpected asset/);
+  assert.doesNotThrow(() => assertForkReleaseAssets(names, version, ARM64_RELEASE.profile, { requireReceipt: true }));
+  assert.throws(() => assertForkReleaseAssets(names.slice(1), version, ARM64_RELEASE.profile), /missing a required asset/);
+  assert.throws(() => assertForkReleaseAssets([...names, 'Cockpit.Tools_x64.app.tar.gz'], version, ARM64_RELEASE.profile), /unexpected asset/);
+  const windows = windowsOutputNames(version);
+  const desktop = [...names, ...windows.flatMap(name => [name, `${name}.sig`]),
+    ...DESKTOP_RELEASE.targets.slice(1).map(target => `latest-${target}.json`)];
+  assert.doesNotThrow(() => assertForkReleaseAssets(desktop, version, DESKTOP_RELEASE.profile, { requireReceipt: true }));
+  assert.throws(() => assertForkReleaseAssets(desktop.filter(name => name !== `${windows[1]}.sig`),
+    version, DESKTOP_RELEASE.profile), /missing a required asset/);
 });

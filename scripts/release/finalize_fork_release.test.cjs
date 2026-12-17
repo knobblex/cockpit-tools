@@ -5,7 +5,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const test = require('node:test');
 const { finalizeFork, validateDraft, validateProvenance, verifyChecksums, writeChecksums, allowedName, parseArgs,
-  assertTag, assertNewerRelease, validateSignedResult, findReleaseByTag, ARM64_RELEASE } = require('./finalize_fork_release.cjs');
+  assertTag, assertNewerRelease, validateSignedResult, findReleaseByTag, ARM64_RELEASE, DESKTOP_RELEASE,
+  forkReleaseScope, windowsOutputNames } = require('./finalize_fork_release.cjs');
 
 const source = 'a'.repeat(40);
 const controller = 'b'.repeat(40);
@@ -132,11 +133,13 @@ function finalizerFixture(t, overrides = {}) {
     'Cockpit.Tools_1.3.79_amd64.AppImage', 'Cockpit.Tools_1.3.79_amd64.deb', 'Cockpit.Tools-1.3.79-1.x86_64.rpm',
     'Cockpit.Tools_1.3.79_aarch64.AppImage', 'Cockpit.Tools_1.3.79_arm64.deb', 'Cockpit.Tools-1.3.79-1.aarch64.rpm',
   ];
-  const arm64 = overrides.profile === ARM64_RELEASE.profile;
-  for (const name of arm64 ? names.slice(0, 1) : names) { const file = path.join(remote, name); fs.writeFileSync(file, `built ${name}`); fakeSign(file); }
-  for (const arch of arm64 ? ARM64_RELEASE.arches : ['aarch64', 'x64', 'universal']) fs.writeFileSync(path.join(remote, `Cockpit.Tools_1.3.79_${arch}.dmg`), `built ${arch} dmg`);
-  if (arm64) {
-    for (const name of ['latest.json', `latest-${ARM64_RELEASE.targets[0]}.json`]) {
+  const { arches, targets } = forkReleaseScope(overrides.profile);
+  const updaterFiles = overrides.profile === DESKTOP_RELEASE.profile ? [names[0], ...windowsOutputNames('1.3.79')]
+    : overrides.profile === ARM64_RELEASE.profile ? [names[0]] : names;
+  for (const name of updaterFiles) { const file = path.join(remote, name); fs.writeFileSync(file, `built ${name}`); fakeSign(file); }
+  for (const arch of arches) fs.writeFileSync(path.join(remote, `Cockpit.Tools_1.3.79_${arch}.dmg`), `built ${arch} dmg`);
+  if (overrides.profile) {
+    for (const name of ['latest.json', ...targets.map(target => `latest-${target}.json`)]) {
       fs.writeFileSync(path.join(remote, name), '{}');
     }
   }
@@ -278,6 +281,25 @@ test('Apple Silicon drafts sign and publish only arm64 with both arm64 updater k
   assert.equal(legacy.platforms['darwin-aarch64'].url, legacy.platforms['darwin-aarch64-app'].url);
   const [, check] = f.commandCalls.find(([, args]) => args[0].endsWith('verify_published_updater_manifests.cjs'));
   assert.equal(check[check.indexOf('--targets') + 1], 'darwin-aarch64-app');
+  verifyChecksums(f.remote);
+});
+
+test('desktop drafts preserve the signed Windows installers through Apple signing and publication', async t => {
+  const f = finalizerFixture(t, { profile: DESKTOP_RELEASE.profile });
+  const windows = windowsOutputNames('1.3.79');
+  const originalSignatures = windows.map(name => fs.readFileSync(path.join(f.remote, `${name}.sig`), 'utf8'));
+  assert.equal((await finalizeFork(f.options, f.deps)).published, true);
+  assert.deepEqual(f.state().signedArchs, ['aarch64']);
+  const legacy = JSON.parse(fs.readFileSync(path.join(f.remote, 'latest.json')));
+  assert.deepEqual(Object.keys(legacy.platforms), [
+    'darwin-aarch64', 'darwin-aarch64-app', 'windows-x86_64', 'windows-x86_64-msi', 'windows-x86_64-nsis',
+  ]);
+  assert.deepEqual(windows.map(name => fs.readFileSync(path.join(f.remote, `${name}.sig`), 'utf8')), originalSignatures);
+  for (const [index, target] of DESKTOP_RELEASE.targets.slice(1).entries()) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(f.remote, `latest-${target}.json`)));
+    assert.equal(manifest.url.split('/').at(-1), windows[index]);
+    assert.equal(manifest.signature, originalSignatures[index].trim());
+  }
   verifyChecksums(f.remote);
 });
 

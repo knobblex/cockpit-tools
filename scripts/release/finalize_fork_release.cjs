@@ -13,9 +13,15 @@ const ROOT = path.resolve(__dirname, '../..');
 const LEGACY_ARCHES = ['aarch64', 'x64', 'universal'];
 const ALL_TARGETS = Object.keys(TARGET_SPECS);
 const ARM64_RELEASE = { profile: 'macos-arm64', arches: ['aarch64'], targets: ['darwin-aarch64-app'] };
+const DESKTOP_RELEASE = {
+  profile: 'macos-arm64-windows-x64',
+  arches: ARM64_RELEASE.arches,
+  targets: [...ARM64_RELEASE.targets, 'windows-x86_64-msi', 'windows-x86_64-nsis'],
+};
 
 function forkReleaseScope(profile) {
   if (profile === ARM64_RELEASE.profile) return ARM64_RELEASE;
+  if (profile === DESKTOP_RELEASE.profile) return DESKTOP_RELEASE;
   if (profile === undefined) return { arches: LEGACY_ARCHES, targets: ALL_TARGETS };
   throw new Error(`Unknown Fork release profile: ${profile}`);
 }
@@ -25,16 +31,24 @@ function macOutputNames(version, arch) {
   return arch === 'universal' ? [dmg] : [dmg, `Cockpit.Tools_${arch}.app.tar.gz`];
 }
 
-function assertArm64Assets(names, version, { partial = false, requireReceipt = false } = {}) {
-  const [dmg, archive] = macOutputNames(version, ARM64_RELEASE.arches[0]);
-  const required = [dmg, archive, `${archive}.sig`, 'latest.json', `latest-${ARM64_RELEASE.targets[0]}.json`,
+function windowsOutputNames(version) {
+  return [`Cockpit.Tools_${version}_x64_en-US.msi`, `Cockpit.Tools_${version}_x64-setup.exe`];
+}
+
+function assertForkReleaseAssets(names, version, profile, { partial = false, requireReceipt = false } = {}) {
+  const { arches, targets } = forkReleaseScope(profile);
+  if (profile === undefined) return;
+  const [dmg, archive] = macOutputNames(version, arches[0]);
+  const windows = profile === DESKTOP_RELEASE.profile ? windowsOutputNames(version) : [];
+  const updateFiles = [archive, ...windows].flatMap(name => [name, `${name}.sig`]);
+  const required = [dmg, ...updateFiles, 'latest.json', ...targets.map(target => `latest-${target}.json`),
     'Fork-build.json', 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig'];
   const receipt = 'Apple-notarization.json';
   if (requireReceipt) required.push(receipt);
   const allowed = new Set([...required, receipt]);
   const actual = new Set(names);
-  if ([...actual].some(name => !allowed.has(name))) throw new Error('Apple Silicon draft contains an unexpected asset');
-  if (!partial && required.some(name => !actual.has(name))) throw new Error('Apple Silicon draft is missing a required asset');
+  if ([...actual].some(name => !allowed.has(name))) throw new Error(`${profile} draft contains an unexpected asset`);
+  if (!partial && required.some(name => !actual.has(name))) throw new Error(`${profile} draft is missing a required asset`);
 }
 
 function run(executable, args, options = {}) {
@@ -302,7 +316,7 @@ async function finalizeFork(options, dependencies = {}) {
   const ci = api(`actions/runs/${provenance.runId}`);
   validateProvenance(provenance, ci, source, version);
   const { arches, targets } = forkReleaseScope(provenance.profile);
-  if (provenance.profile === ARM64_RELEASE.profile) assertArm64Assets(inventory.map(({ name }) => name), version);
+  assertForkReleaseAssets(inventory.map(({ name }) => name), version, provenance.profile);
   const controllerConfig = JSON.parse(commandRun('git', ['show', `${provenance.controller}:src-tauri/tauri.conf.json`]));
   if (JSON.stringify(config.plugins.updater) !== JSON.stringify(controllerConfig.plugins?.updater)) {
     throw new Error('Candidate updater identity differs from the trusted build controller');
@@ -336,9 +350,10 @@ async function finalizeFork(options, dependencies = {}) {
   fs.writeFileSync(path.join(assets, 'Apple-notarization.json'), `${JSON.stringify({ schema: 1, version, source, team, builds: receipts }, null, 2)}\n`);
   const notes = path.join(attempt, 'release-notes.md');
   const upstream = pkg.forkUpstream?.version || version;
-  const macPackages = provenance.profile === ARM64_RELEASE.profile ? 'macOS Apple Silicon 安装包' : 'macOS ARM、Intel 和 Universal 安装包';
+  const macPackages = arches.length === 1 ? 'macOS Apple Silicon 安装包' : 'macOS ARM、Intel 和 Universal 安装包';
+  const windowsPackages = provenance.profile === DESKTOP_RELEASE.profile ? 'Windows x64 提供 MSI 和 EXE 安装包。' : '';
   fs.writeFileSync(notes, options.notesFile ? fs.readFileSync(options.notesFile, 'utf8')
-    : `基于上游 ${upstream}，保留本 Fork 定制功能。\n\n${macPackages}已完成 Developer ID 签名、Apple 公证及 Gatekeeper 校验。更新包使用本 Fork 的独立签名。\n\n源码：[${source.slice(0, 8)}](https://github.com/${REPO}/commit/${source})。附件包含 Apple 公证记录和 SHA256SUMS.txt。\n`);
+    : `基于上游 ${upstream}，保留本 Fork 定制功能。\n\n${macPackages}已完成 Developer ID 签名、Apple 公证及 Gatekeeper 校验。${windowsPackages}更新包使用本 Fork 的独立签名。\n\n源码：[${source.slice(0, 8)}](https://github.com/${REPO}/commit/${source})。附件包含 Apple 公证记录和 SHA256SUMS.txt。\n`);
   buildTargetManifests({ version, repo: REPO, tag, assetsDir: assets, outputDir: assets,
     notesFile: notes, publishedAt: new Date().toISOString(), targets });
   commandRun(process.execPath, [path.join(__dirname, 'build_merged_latest_json.cjs'), '--version', version, '--tag', tag,
@@ -430,4 +445,5 @@ if (require.main === module) {
   finalizeFork(parseArgs(process.argv.slice(2))).catch(error => { console.error(error.message); process.exitCode = 1; });
 }
 module.exports = { finalizeFork, validateDraft, validateProvenance, verifyChecksums, writeChecksums, allowedName, parseArgs,
-  assertTag, assertSource, assertNewerRelease, validateSignedResult, findReleaseByTag, verifyUpdater, ARM64_RELEASE, forkReleaseScope, macOutputNames, assertArm64Assets };
+  assertTag, assertSource, assertNewerRelease, validateSignedResult, findReleaseByTag, verifyUpdater,
+  ARM64_RELEASE, DESKTOP_RELEASE, forkReleaseScope, macOutputNames, windowsOutputNames, assertForkReleaseAssets };

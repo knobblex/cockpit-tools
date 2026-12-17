@@ -13,7 +13,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { validateDraft, validateProvenance, findReleaseByTag, allowedName, assertTag, assertNewerRelease,
-  assertSource, verifyUpdater, ARM64_RELEASE, forkReleaseScope, macOutputNames, assertArm64Assets } = require('./finalize_fork_release.cjs');
+  assertSource, verifyUpdater, forkReleaseScope, macOutputNames, assertForkReleaseAssets } = require('./finalize_fork_release.cjs');
 const { TARGET_SPECS } = require('./build_target_latest_json.cjs');
 
 const REPO = 'knobblex/cockpit-tools';
@@ -212,9 +212,7 @@ async function publishSignedDraft(options, dependencies = {}) {
   }
 
   const { arches, targets } = forkReleaseScope(provenance.profile);
-  if (provenance.profile === ARM64_RELEASE.profile) {
-    assertArm64Assets(release.assets.map(({ name }) => name), version, { requireReceipt: true });
-  }
+  assertForkReleaseAssets(release.assets.map(({ name }) => name), version, provenance.profile, { requireReceipt: true });
   validateNotarization(JSON.parse(fs.readFileSync(path.join(meta, 'Apple-notarization.json'), 'utf8')), {
     version, source, team: options.team, identity: options.identity, identifier: config.identifier, checksums, arches,
   });
