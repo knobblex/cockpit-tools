@@ -1,3 +1,4 @@
+import { ReleaseMarkdown } from './ReleaseMarkdown';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { X, Download, Sparkles, RefreshCw, Check, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +38,8 @@ interface UpdateNotificationProps {
   actionState?: UpdateActionState;
   actionVersion?: string | null;
   actionProgress?: number;
+  requiresInstall?: boolean;
+  manualDownloadOnly?: boolean;
   debPackagePath?: string;
   actionRetryStatus?: string;
   actionError?: string;
@@ -56,6 +59,8 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
   actionState = 'hidden',
   actionVersion = null,
   actionProgress = 0,
+  requiresInstall = true,
+  manualDownloadOnly = false,
   debPackagePath,
   actionRetryStatus = '',
   actionError = '',
@@ -134,49 +139,12 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
     );
   }, [updateInfo, i18n.language]);
 
-  // 简单的 Markdown 渲染
-  const formattedNotes = useMemo(() => {
-    if (!releaseNotes) return null;
-
-    const lines = releaseNotes.split('\n');
-    const elements: React.ReactNode[] = [];
-    let key = 0;
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-
-      if (trimmed.startsWith('### ')) {
-        elements.push(
-          <h4 key={key++} className="release-notes-heading">
-            {trimmed.slice(4)}
-          </h4>
-        );
-      } else if (trimmed.startsWith('## ')) {
-        continue;
-      } else if (trimmed.startsWith('- ')) {
-        const content = trimmed.slice(2);
-        const parts = content.split(/\*\*(.*?)\*\*/g);
-        elements.push(
-          <li key={key++} className="release-notes-item">
-            {parts.map((part, i) =>
-              i % 2 === 1 ? <strong key={i}>{part}</strong> : part
-            )}
-          </li>
-        );
-      }
-    }
-
-    return elements.length > 0 ? (
-      <ul className="release-notes-list">{elements}</ul>
-    ) : null;
-  }, [releaseNotes]);
-
   const versionMatched = updateInfo ? actionVersion === updateInfo.latest_version : false;
   const isDownloading = Boolean(updateInfo) && actionState === 'downloading' && versionMatched;
   const isAuthorizing = actionState === 'authorizing';
   const isInstalling = actionState === 'installing';
   const isDownloaded = Boolean(updateInfo) && actionState === 'ready' && versionMatched;
+  const isInstalledWaitingRestart = isDownloaded && requiresInstall === false;
   const clampedProgress = Math.max(0, Math.min(100, Math.round(actionProgress)));
   const mergedRetryStatus = isAuthorizing ? t('update_notification.authorizing') : actionRetryStatus;
   const [longWait, setLongWait] = useState(false);
@@ -190,9 +158,11 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
   }, [isAuthorizing, actionVersion]);
   const showActionError =
     Boolean(actionError) && !checking && !isDownloading && !isAuthorizing && !isInstalling;
+  const showReadyBanner = isDownloaded && !showActionError;
   const manualCommand = versionMatched && (isAuthorizing || showActionError)
     ? debInstallCommand(debPackagePath) : undefined;
-  const isError = showActionError && !isDownloaded;
+  const isError = showActionError && !isInstalledWaitingRestart;
+  const showRestartAction = isDownloaded && !isError;
   const canSkipByState = actionState === 'available' || isDownloaded;
   const showSkipAction = Boolean(onSkipUpdate)
     && canSkipByState
@@ -326,7 +296,7 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
             </div>
           )}
 
-          {isDownloaded && (
+          {showReadyBanner && (
             <div className="update-status update-status-success">
               <Check size={16} />
               <span>
@@ -365,11 +335,11 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
             </div>
           )}
 
-          {formattedNotes && (
+          {releaseNotes && (
             <div className="release-notes">
               <h3 className="release-notes-title">{t('update_notification.whatsNew', "What's New")}</h3>
               <div className="release-notes-content">
-                {formattedNotes}
+                <ReleaseMarkdown markdown={releaseNotes} />
               </div>
             </div>
           )}
@@ -382,7 +352,7 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
           >
             {isDownloading || isAuthorizing
               ? t('update_notification.later', 'Later')
-              : isDownloaded
+              : showRestartAction
                 ? t('update_notification.later', 'Later')
                 : t('common.cancel')}
           </button>
@@ -397,10 +367,12 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
           )}
           {isError ? (
             <>
-              <button className="btn btn-secondary" onClick={handleRetryDownload}>
-                <RefreshCw size={16} />
-                {t('update_notification.retryDownload', 'Retry Download')}
-              </button>
+              {!manualDownloadOnly && (
+                <button className="btn btn-secondary" onClick={handleRetryDownload}>
+                  <RefreshCw size={16} />
+                  {t('update_notification.retryDownload', 'Retry Download')}
+                </button>
+              )}
               <button className="btn btn-primary" onClick={handleFallbackDownload}>
                 <Download size={16} />
                 {t('update_notification.action')}
@@ -416,28 +388,29 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
               <RefreshCw size={16} className="spin" />
               {t('update_notification.restarting', 'Restarting...')}
             </button>
-          ) : isDownloaded ? (
+          ) : showRestartAction ? (
             <button className="btn btn-primary" onClick={handleRestartNow}>
               <RefreshCw size={16} />
               {t('update_notification.restartNow', 'Restart')}
             </button>
-          ) : (
+          ) : isDownloading ? (
+            <button className="btn btn-primary" disabled>
+              <RefreshCw size={16} className="spin" />
+              {t('update_notification.downloading', 'Downloading...')}
+            </button>
+          ) : manualDownloadOnly && !checking ? (
+            <button className="btn btn-primary" onClick={handleFallbackDownload}>
+              <Download size={16} />
+              {t('update_notification.action')}
+            </button>
+          ) : manualDownloadOnly ? null : (
             <button
               className="btn btn-primary"
               onClick={handleTriggerUpdate}
-              disabled={isDownloading || !onPrimaryAction}
+              disabled={!onPrimaryAction}
             >
-              {isDownloading ? (
-                <>
-                  <RefreshCw size={16} className="spin" />
-                  {t('update_notification.downloading', 'Downloading...')}
-                </>
-              ) : (
-                <>
-                  <Download size={16} />
-                  {t('update_notification.updateNow', 'Update Now')}
-                </>
-              )}
+              <Download size={16} />
+              {t('update_notification.updateNow', 'Update Now')}
             </button>
           )}
         </div>

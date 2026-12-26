@@ -1,3 +1,5 @@
+import { CodexSwitchRules, type CodexSwitchOrder } from './codex/CodexSwitchRules';
+import { CodexConfigMaintenance } from './codex/CodexConfigMaintenance';
 import { AntigravityAutoSwitchFamilySettings } from './AntigravityAutoSwitchFamilySettings';
 import { GeminiDesktopSettingsPanel } from './gemini/GeminiDesktopSettingsPanel';
 import { isPlatformAvailable } from '../types/platform';
@@ -23,6 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { confirm as confirmDialog, open } from '@tauri-apps/plugin-dialog';
 import { invoke } from '@tauri-apps/api/core';
+import { dirname } from '@tauri-apps/api/path';
 import {
   Settings,
   RefreshCw,
@@ -79,6 +82,15 @@ import {
   refreshLimit,
 } from '../utils/currentAccountRefresh';
 import { setClaudeQuotaDisplayRemainingEnabled } from '../utils/claudeQuotaDisplayPreference';
+import {
+  isAntigravityRefreshOptionAllowed,
+  normalizeAntigravityRefreshMinutes,
+} from '../utils/antigravityRefreshInterval';
+import {
+  hasActiveWakeupQuotaReset,
+  loadAntigravityWakeupState,
+  WAKEUP_TASKS_UPDATED,
+} from '../services/antigravityWakeupStateService';
 import type { Account } from '../types/account';
 import type {
   CodexAccount,
@@ -197,6 +209,7 @@ interface GeneralConfig extends AntigravityDesktopSettings {
   codex_local_access_entry_visible: boolean;
   codex_hide_relay_quota?: boolean;
   antigravity_dual_switch_no_restart_enabled: boolean;
+  antigravity_powertools_auto_sync?: boolean;
   auto_switch_claude_enabled?: boolean;
   auto_switch_claude_threshold?: number | null;
   auto_switch_antigravity_enabled?: boolean;
@@ -215,6 +228,7 @@ interface GeneralConfig extends AntigravityDesktopSettings {
   auto_switch_selected_account_ids?: string[];
   codex_auto_switch_enabled: boolean;
   codex_auto_switch_while_running?: boolean;
+  codex_auto_switch_order?: CodexSwitchOrder;
   codex_auto_switch_primary_threshold: number;
   codex_auto_switch_secondary_threshold: number;
   codex_auto_switch_account_scope_mode?: string;
@@ -549,7 +563,7 @@ function StandardQuickSettingsPopover({
   useEffect(() => {
     if (!isOpen) setPathClient(undefined);
   }, [isOpen]);
-  const [openingCodexConfig, setOpeningCodexConfig] = useState(false);
+  const [openingCodexConfig, setOpeningCodexConfig] = useState<'file' | 'folder' | null>(null);
   const [codexModelManagementConfig, setCodexModelManagementConfig] =
     useState<CodexQuickConfig | null>(null);
   const [codexModelManagementLoading, setCodexModelManagementLoading] = useState(false);
@@ -565,6 +579,7 @@ function StandardQuickSettingsPopover({
     useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshEditing, setRefreshEditing] = useState(false);
+  const [resetWakeup, setResetWakeup] = useState<boolean | null>(null);
   const [currentAccountRefreshEditing, setCurrentAccountRefreshEditing] = useState(false);
   const [thresholdEditing, setThresholdEditing] = useState(false);
   const [creditsThresholdEditing, setCreditsThresholdEditing] = useState(false);
@@ -811,6 +826,40 @@ function StandardQuickSettingsPopover({
       setConfig(null);
     }
   }, [isOpen, loadCodexModelManagement, overviewFilterScope, type]);
+
+  useEffect(() => {
+    if (!isOpen || type !== 'antigravity') {
+      setResetWakeup(null);
+      return;
+    }
+    let revision = 0;
+    let lastKnown = false;
+    const checkResetWakeup = () => {
+      const current = ++revision;
+      // A wakeup update invalidates the previous answer immediately. Keep
+      // the control locked until the new state has been read so a transition
+      // from inactive to active cannot save an interval the scheduler will
+      // normalize behind the user's back.
+      setResetWakeup(null);
+      void loadAntigravityWakeupState().then((state) => {
+        if (current !== revision) return;
+        const active = hasActiveWakeupQuotaReset(state);
+        lastKnown = active;
+        setResetWakeup(active);
+        if (active) setRefreshEditing(false);
+      }).catch((error) => {
+        if (current !== revision) return;
+        setResetWakeup(lastKnown);
+        console.error('[QuickSettings] 检测配额重置任务失败:', error);
+      });
+    };
+    checkResetWakeup();
+    window.addEventListener(WAKEUP_TASKS_UPDATED, checkResetWakeup);
+    return () => {
+      revision++;
+      window.removeEventListener(WAKEUP_TASKS_UPDATED, checkResetWakeup);
+    };
+  }, [isOpen, type]);
 
   useEffect(() => {
     const handleFeatureUnlockChanged = (event: Event) => {
@@ -1086,20 +1135,25 @@ function StandardQuickSettingsPopover({
     }
   };
 
-  const handleOpenCodexConfigToml = useCallback(async () => {
+  const handleOpenCodexConfig = async (target: 'file' | 'folder') => {
     if (openingCodexConfig) return;
-    setOpeningCodexConfig(true);
+    setOpeningCodexConfig(target);
     try {
-      await codexService.openCodexConfigToml();
+      if (target === 'folder') {
+        const path = await dirname(await codexService.getCodexConfigTomlPath());
+        await invoke('open_local_path', { path });
+      } else {
+        await codexService.openCodexConfigToml();
+      }
     } catch (err) {
-      setError(t('quickSettings.error.openCodexConfigFailed', {
-        error: String(err),
-        defaultValue: '打开 Codex config.toml 失败：{{error}}',
-      }));
+      const error = String(err);
+      setError(target === 'folder'
+        ? t('error.fileCorrupted.openFolderFailed', { error })
+        : t('quickSettings.error.openCodexConfigFailed', { error }));
     } finally {
-      setOpeningCodexConfig(false);
+      setOpeningCodexConfig(null);
     }
-  }, [openingCodexConfig, t]);
+  };
 
   const getTitle = () => {
     if (type === 'workbuddy_ai') return t('settings.general.workbuddyAiSettingsTitle');
@@ -1490,7 +1544,12 @@ function StandardQuickSettingsPopover({
       defaultEnabled: false,
     } as const;
 
-  const refreshValue = config ? (config[getRefreshKey()] as number) : 10;
+  const checkingWakeup = type === 'antigravity' && resetWakeup === null;
+  const hasActiveResetWakeup = type === 'antigravity' && resetWakeup === true;
+  const refreshValue = normalizeAntigravityRefreshMinutes(
+    config ? (config[getRefreshKey()] as number) : 10,
+    hasActiveResetWakeup,
+  );
   const isPreset = refreshPresets.includes(String(refreshValue));
   const showRefreshInput = refreshEditing;
   const currentAccountRefreshPlatform = getCurrentAccountRefreshPlatformForType(type);
@@ -1581,6 +1640,9 @@ function StandardQuickSettingsPopover({
   ]);
 
   const handleRefreshSelectChange = (val: string) => {
+    if (checkingWakeup || !isAntigravityRefreshOptionAllowed(val, hasActiveResetWakeup)) {
+      return;
+    }
     if (val === 'custom') {
       setCustomRefresh(String(refreshValue > 0 ? refreshValue : 1));
       setRefreshEditing(true);
@@ -1592,6 +1654,7 @@ function StandardQuickSettingsPopover({
   };
 
   const handleCustomRefreshApply = () => {
+    if (checkingWakeup || hasActiveResetWakeup) return;
     const parsed = parseInt(customRefresh, 10);
     if (!isNaN(parsed) && parsed >= 1) {
       saveConfig({ [getRefreshKey()]: type === 'workbuddy' ? Math.min(parsed, refreshLimit(type)) : parsed });
@@ -2423,6 +2486,7 @@ function StandardQuickSettingsPopover({
                     className="qs-dropdown"
                     value={String(refreshValue)}
                     ariaLabel={getRefreshLabel()}
+                    disabled={checkingWakeup}
                     options={[
                       ...(!isPreset
                         ? [{ value: String(refreshValue), label: `${refreshValue} ${t('settings.general.minutes')}` }]
@@ -2433,12 +2497,18 @@ function StandardQuickSettingsPopover({
                       { value: '10', label: `10 ${t('settings.general.minutes')}` },
                       { value: '15', label: `15 ${t('settings.general.minutes')}` },
                       { value: 'custom', label: t('quickSettings.customInput', '自定义') },
-                    ]}
+                    ].map((option) => ({
+                      ...option,
+                      disabled: !isAntigravityRefreshOptionAllowed(option.value, hasActiveResetWakeup),
+                    }))}
                     onChange={handleRefreshSelectChange}
                   />
                 )}
                 {type === 'antigravity' && (
                   <div className="qs-hint">{t('settings.general.antigravityAutoRefreshDesc')}</div>
+                )}
+                {hasActiveResetWakeup && (
+                  <div className="qs-hint">{t('wakeup.format.quotaReset')} · {t('wakeup.statusEnabled')}</div>
                 )}
               </div>
             </div>
@@ -2995,12 +3065,21 @@ function StandardQuickSettingsPopover({
                   <div className="qs-row-control">
                     <button
                       className="qs-btn"
-                      onClick={() => void handleOpenCodexConfigToml()}
-                      disabled={openingCodexConfig}
+                      onClick={() => void handleOpenCodexConfig('file')}
+                      disabled={openingCodexConfig !== null}
                     >
-                      {openingCodexConfig
+                      {openingCodexConfig === 'file'
                         ? t('common.loading', '加载中...')
                         : t('quickSettings.codex.openConfigToml', '打开文件')}
+                    </button>
+                    <button
+                      className="qs-btn"
+                      onClick={() => void handleOpenCodexConfig('folder')}
+                      disabled={openingCodexConfig !== null}
+                    >
+                      {openingCodexConfig === 'folder'
+                        ? t('common.loading')
+                        : t('instances.actions.openFolder')}
                     </button>
                   </div>
                 </div>
@@ -3008,6 +3087,7 @@ function StandardQuickSettingsPopover({
                   {t('quickSettings.codex.openConfigHint', '快速打开当前使用的 Codex config.toml 文件。')}
                 </div>
 
+                <CodexConfigMaintenance onChanged={loadCodexModelManagement} />
                 <div className="qs-row">
                   <div className="qs-row-label">
                     <Zap size={15} />
@@ -3181,6 +3261,8 @@ function StandardQuickSettingsPopover({
                     </div>
                   </div>
 
+                  <CodexSwitchRules value={config.codex_auto_switch_order}
+                    onChange={order => void saveConfig({ codex_auto_switch_order: order })} />
                   {config.codex_auto_switch_enabled && (
                     <div className="qs-field-group" style={{ animation: 'qsFadeUp 0.2s ease both' }}>
                       <div className="qs-row">
@@ -3441,10 +3523,7 @@ function StandardQuickSettingsPopover({
                     <div className="qs-row">
                       <div className="qs-row-label">
                         <span>
-                          {t(
-                            'settings.general.antigravityDualSwitchNoRestart',
-                            '无感双通道切号（不重启）'
-                          )}
+                          {t('settings.general.antigravityDualSwitchNoRestart')}
                         </span>
                       </div>
                       <div className="qs-row-control">
@@ -3464,10 +3543,7 @@ function StandardQuickSettingsPopover({
                     </div>
 
                     <div className="qs-hint">
-                      {t(
-                        'settings.general.antigravityDualSwitchNoRestartDesc',
-                        '切号时同时执行本地落盘与扩展无感切号，不再自动重启 Antigravity IDE。'
-                      )}
+                      {t('settings.general.antigravityDualSwitchNoRestartDesc')}
                     </div>
                   </>
                 )}

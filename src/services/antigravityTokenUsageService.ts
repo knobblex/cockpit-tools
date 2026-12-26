@@ -136,6 +136,7 @@ function buildQueryKey(q: DashboardQueryRequest, calendarKey: string): string {
     q.kind ?? '',
     q.search ?? '',
     q.source ?? '',
+    q.accountId ?? '',
     q.usagePage ?? null,
     calendarKey,
     q.sort ?? 'lastModifiedTime',
@@ -154,6 +155,7 @@ function isUnfilteredPresetQuery(q: DashboardQueryRequest): boolean {
     !q.workspace &&
     !q.kind &&
     !q.source &&
+    !q.accountId &&
     !q.search
   );
 }
@@ -289,12 +291,14 @@ export async function getAntigravityTokenUsageSettings(): Promise<AntigravityTok
 export async function setAntigravityTokenUsageDataDir(
   customDir: string | null,
   query: DashboardQueryRequest = {},
+  retainDeleted?: boolean,
 ): Promise<DashboardBundleResponse> {
   const calendarKey = queryCalendarKey(query);
   const res = await invoke<DashboardBundleResponse>(
     'antigravity_set_token_usage_data_dir',
     {
       customDir,
+      retainDeleted,
       query,
     },
   );

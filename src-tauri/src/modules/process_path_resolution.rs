@@ -1135,6 +1135,7 @@ fn detect_codebuddy_cn_exec_path() -> Option<std::path::PathBuf> {
     #[cfg(target_os = "macos")]
     {
         let candidates = [
+            "/Applications/WorkBuddy Code CN.app/Contents/MacOS/Electron",
             "/Applications/CodeBuddy CN.app/Contents/MacOS/CodeBuddy CN",
             "/Applications/CodeBuddy CN.app/Contents/MacOS/CodeBuddy",
             "/Applications/CodeBuddy CN.app/Contents/MacOS/Electron",
@@ -1680,6 +1681,14 @@ fn resolve_codebuddy_cn_macos_exec_path(path_str: &str) -> Option<std::path::Pat
     let path = std::path::PathBuf::from(path_str);
     if let Some(app_root) = normalize_macos_app_root(&path) {
         let app_root_path = std::path::PathBuf::from(&app_root);
+        // The 5.1 update renames the app bundle but keeps the same bundle ID and data root.
+        let app_root_path = if app_root_path.file_name().is_some_and(|name| name == "CodeBuddy CN.app")
+            && !app_root_path.exists()
+        {
+            app_root_path.with_file_name("WorkBuddy Code CN.app")
+        } else {
+            app_root_path
+        };
         let macos_dir = app_root_path.join("Contents").join("MacOS");
 
         for binary_name in ["CodeBuddy CN", "CodeBuddy", "Electron"] {
@@ -1954,7 +1963,7 @@ const CODEX_STORE_GUI_RELATIVE_EXE: &str = r"app\ChatGPT.exe";
 ///
 /// 同一个包目录里还有 `app\Codex.exe`（另一个 GUI 二进制，不是启动入口）与
 /// `app\resources\codex.exe`（CLI），都不能当官方桌面端的启动路径。
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 fn is_chatgpt_store_gui_exe(path: &std::path::Path) -> bool {
     // 测试会在非 Windows 平台构造 Windows 风格路径，Unix 下 `Path::file_name()`
     // 不把 `\` 当分隔符，会返回整串；这里按两种分隔符取最后一段。
@@ -2002,8 +2011,21 @@ fn appx_manifest_gui_executable(install_location: &std::path::Path) -> Option<St
     appx_manifest_gui_executable_from_text(&String::from_utf8_lossy(&bytes))
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 fn appx_manifest_gui_executable_from_text(text: &str) -> Option<String> {
+    codex_manifest_gui_entry(text, |_| true).map(|(_, executable)| executable)
+}
+
+// OpenAI.Codex 26.1215.4371.0 registers the companion with --open-skydive
+// against the same ChatGPT.exe. It is not the desktop launch target.
+#[cfg(any(target_os = "windows", test))]
+const CODEX_SKYDIVE_APP_ID: &str = "Skydive";
+
+#[cfg(any(target_os = "windows", test))]
+fn codex_manifest_gui_entry(
+    text: &str,
+    matches_path: impl Fn(&str) -> bool,
+) -> Option<(String, String)> {
     use quick_xml::{events::Event, Reader};
     let mut reader = Reader::from_str(text);
     let mut matched = None;
@@ -2025,15 +2047,17 @@ fn appx_manifest_gui_executable_from_text(text: &str) -> Option<String> {
                 }
                 if let (Some(id), Some(executable)) = (id, executable) {
                     if !id.trim().is_empty()
+                        && !id.eq_ignore_ascii_case(CODEX_SKYDIVE_APP_ID)
                         && is_chatgpt_store_gui_exe(Path::new(&executable))
                         && !executable.contains(':')
                         && !executable.starts_with(['/', '\\'])
                         && !executable.split(['/', '\\']).any(|part| part == "..")
+                        && matches_path(&executable)
                     {
                         if matched.is_some() {
                             return None;
                         }
-                        matched = Some(executable);
+                        matched = Some((id, executable));
                     }
                 }
             }
@@ -2259,7 +2283,7 @@ fn detect_and_save_codex_launch_path() -> Option<std::path::PathBuf> {
     Some(detected)
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 fn normalized_windows_path_text(path: &Path) -> String {
     path.to_string_lossy()
         .replace('/', "\\")
@@ -2509,7 +2533,7 @@ fn resolve_antigravity_configured_path(custom: &str, legacy: bool) -> Option<std
     }
 }
 
-fn resolve_antigravity_launch_path() -> Result<std::path::PathBuf, String> {
+pub(crate) fn resolve_antigravity_launch_path() -> Result<std::path::PathBuf, String> {
     inspect_preview_desktop_path("antigravity")
         .and_then(|path| path.resolved_path)
         .ok_or_else(|| app_path_missing_error("antigravity"))
@@ -2636,6 +2660,59 @@ fn resolve_codebuddy_launch_path() -> Result<std::path::PathBuf, String> {
     }
 
     Err(app_path_missing_error("codebuddy"))
+}
+
+#[cfg(target_os = "macos")]
+fn codebuddy_cn_main_matches(command: &str, expected: &str) -> bool {
+    command.strip_prefix(expected).is_some_and(|args| {
+        (args.is_empty() || args.starts_with(char::is_whitespace))
+            && !is_helper_command_line(&args.to_ascii_lowercase())
+    })
+}
+
+#[cfg(all(target_os = "macos", test))]
+#[test]
+fn codebuddy_cn_follows_renamed_bundle_and_matches_only_its_main_process() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = dir.path().join("CodeBuddy CN.app");
+    let new = dir
+        .path()
+        .join("WorkBuddy Code CN.app/Contents/MacOS/Electron");
+    std::fs::create_dir_all(new.parent().unwrap()).unwrap();
+    std::fs::write(&new, []).unwrap();
+    assert_eq!(
+        resolve_codebuddy_cn_macos_exec_path(&old.to_string_lossy()),
+        Some(new.clone())
+    );
+    let expected = new.to_string_lossy();
+    assert!(codebuddy_cn_main_matches(&expected, &expected));
+    assert!(codebuddy_cn_main_matches(
+        &format!("{expected} --user-data-dir=/tmp/cn"),
+        &expected
+    ));
+    assert!(!codebuddy_cn_main_matches(
+        &format!("{expected} --type=renderer"),
+        &expected
+    ));
+    assert!(!codebuddy_cn_main_matches(
+        &format!("other {expected}"),
+        &expected
+    ));
+    assert!(!codebuddy_cn_main_matches(
+        "/Applications/CodeBuddy.app/Contents/MacOS/Electron",
+        &expected
+    ));
+    assert!(!codebuddy_cn_main_matches(
+        "/Applications/WorkBuddy.app/Contents/MacOS/Electron",
+        &expected
+    ));
+    let legacy = old.join("Contents/MacOS/Electron");
+    std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+    std::fs::write(&legacy, []).unwrap();
+    assert_eq!(
+        resolve_codebuddy_cn_macos_exec_path(&old.to_string_lossy()),
+        Some(legacy)
+    );
 }
 
 fn resolve_codebuddy_cn_launch_path() -> Result<std::path::PathBuf, String> {

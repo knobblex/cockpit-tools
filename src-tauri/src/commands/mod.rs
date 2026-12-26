@@ -47,6 +47,8 @@ pub mod jetbrains;
 pub mod instance_storage_cleanup;
 pub mod kiro;
 pub mod kiro_instance;
+#[cfg(target_os = "linux")]
+mod linux_terminal;
 pub mod logs;
 pub mod oauth;
 pub mod orca;
@@ -55,6 +57,7 @@ pub mod qoder;
 pub mod qoder_cn;
 pub mod qoder_instance;
 pub mod remote_config;
+pub mod remote_environment;
 pub mod ssh_server;
 pub mod system;
 pub mod t3code;

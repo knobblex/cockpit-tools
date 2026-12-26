@@ -1,3 +1,4 @@
+use crate::modules::antigravity_switch_diagnostics as ag_diag;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -20,14 +21,29 @@ pub(crate) async fn switch_antigravity_cli(
     terminal: Option<String>,
     custom_command: Option<String>,
 ) -> Result<Account, String> {
+    ag_diag::run("cli", launch, switch_antigravity_cli_inner(app, account_id, working_dir, launch, terminal, custom_command)).await
+}
+
+async fn switch_antigravity_cli_inner(
+    app: AppHandle,
+    account_id: String,
+    working_dir: Option<PathBuf>,
+    launch: bool,
+    terminal: Option<String>,
+    custom_command: Option<String>,
+) -> Result<Account, String> {
     let permit =
         modules::account::try_begin_antigravity_switch(&modules::account::ANTIGRAVITY_SWITCH_GATE)?;
+    ag_diag::acquired();
+    modules::antigravity_unified_oauth::resolve_unified_cli().await?;
     if !launch {
         modules::account::ensure_antigravity_proxy_no_restart_switch(&account_id).await?;
     }
-    let shared_ide = tokio::task::spawn_blocking(super::super::system::antigravity_ide_uses_shared_credentials)
-        .await.map_err(|error| error.to_string())?;
-    let account = modules::account::prepare_antigravity_switch(&account_id, shared_ide).await?;
+    let shared_ide =
+        tokio::task::spawn_blocking(super::super::system::antigravity_ide_uses_shared_credentials)
+            .await
+            .map_err(|error| error.to_string())?;
+    let account = modules::account::prepare_antigravity_switch(&account_id).await?;
     // Resolve the stable account entry before credentials or terminal state change.
     let launch_proxy = if launch {
         modules::antigravity_proxy::launch_proxy(&account.id).await?
@@ -48,11 +64,12 @@ pub(crate) async fn switch_antigravity_cli(
         None
     };
 
-    tokio::task::spawn_blocking(move || {
+    ag_diag::blocking(move || {
         let _permit = permit;
         let (account, _) = modules::antigravity_shared_switch::switch(
             &account,
             modules::antigravity_shared_switch::SwitchTarget::Cli,
+            false,
             false,
             shared_ide,
             &launch_proxy,
@@ -61,6 +78,7 @@ pub(crate) async fn switch_antigravity_cli(
         modules::websocket::broadcast_data_changed("switch_antigravity_cli");
         let _ = modules::tray::update_tray_menu(&app);
         if let Some((terminal, plan)) = terminal_plan {
+            ag_diag::event(format_args!("stage=launch target=terminal"));
             open_terminal(plan, &terminal)
                 .map_err(|error| format!("ANTIGRAVITY_CLI_SWITCHED_TERMINAL_FAILED: {error}"))?;
         }
@@ -78,10 +96,10 @@ pub(crate) async fn launch_isolated_antigravity_cli(
 ) -> Result<(), String> {
     let status = modules::antigravity_cli_install::status(false).await;
     let binary = status.resolved_path.ok_or("ANTIGRAVITY_CLI_NOT_FOUND")?;
-    if !status.ready {
+    if !status.unified_ready {
         return Err("ANTIGRAVITY_CLI_INCOMPATIBLE".into());
     }
-    let account = modules::account::prepare_antigravity_switch(&account_id, false).await?;
+    let account = modules::account::prepare_antigravity_switch(&account_id).await?;
     let proxy = modules::antigravity_proxy::launch_proxy(&account.id).await?;
     tokio::task::spawn_blocking(move || {
         let dir = resolve_directory(working_dir)?;
@@ -148,6 +166,7 @@ pub(crate) async fn launch_antigravity_cli(
     terminal: Option<String>,
     custom_command: Option<String>,
 ) -> Result<(), String> {
+    modules::antigravity_unified_oauth::resolve_unified_cli().await?;
     let account = tokio::task::spawn_blocking(modules::account::get_current_account)
         .await
         .map_err(|error| error.to_string())??;
@@ -195,6 +214,7 @@ pub(crate) async fn antigravity_cli_launch_command(
     custom_command: Option<String>,
     account_id: Option<String>,
 ) -> Result<String, String> {
+    modules::antigravity_unified_oauth::resolve_unified_cli().await?;
     let target_account_id = match account_id
         .as_deref()
         .map(str::trim)
@@ -437,6 +457,8 @@ pub(crate) fn open_terminal(plan: CodexTerminalLaunchPlan, terminal: &str) -> Re
         fn spawn(command: &mut Command) -> std::io::Result<std::process::Child> {
             let program = command.get_program().to_string_lossy().into_owned();
             let _guard = modules::app_lifecycle::acquire_process_spawn_guard(&program)?;
+            #[cfg(target_os = "linux")]
+            crate::commands::linux_terminal::configure(command);
             #[cfg(target_os = "windows")]
             {
                 use std::os::windows::process::CommandExt;

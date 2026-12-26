@@ -1,6 +1,9 @@
+import { CodexAccountAliasEditor } from "../components/codex/CodexAccountAliasEditor";
+import { subscribeCodexAccountAliases } from "../utils/codexAccountAlias";
+import { invoke } from "@tauri-apps/api/core";
 import type { CodexServiceModelScope } from "../utils/codexModelRoutingValue";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Play, RefreshCw, Settings, X } from "lucide-react";
+import { Pencil, Play, RefreshCw, Settings, X } from "lucide-react";
 import { confirm as confirmDialog } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { PlatformInstancesContent } from "../components/platform/PlatformInstancesContent";
@@ -107,13 +110,28 @@ export function CodexInstancesContent({
 }: CodexInstancesContentProps = {}) {
   const { t } = useTranslation();
   const instanceStore = useCodexInstanceStore();
+  const [aliasRevision, setAliasRevision] = useState(0);
+  useEffect(() => subscribeCodexAccountAliases(() => setAliasRevision(value => value + 1)), []);
   const {
     accounts: storeAccounts,
+    currentAccount,
+    fetchCurrentAccount,
     fetchAccounts,
     updateAccountInstanceAccess,
   } = useCodexAccountStore();
   const accounts = useCodexInstanceAccountPlans(accountsForSelect ?? storeAccounts);
   const remoteUsage = useCodexRemoteUsageCache();
+  const [localDisplayId, setLocalDisplayId] = useState<string | null>(null);
+  useEffect(() => { void fetchCurrentAccount(); }, [fetchCurrentAccount]);
+  useEffect(() => {
+    let canceled = false;
+    const read = () => void invoke<string | null>("get_local_codex_display_account_id")
+      .then((id) => { if (!canceled) setLocalDisplayId(id); })
+      .catch(() => { if (!canceled) setLocalDisplayId(null); });
+    read();
+    window.addEventListener("focus", read);
+    return () => { canceled = true; window.removeEventListener("focus", read); };
+  }, [storeAccounts, currentAccount?.id]);
   const isMacOS = usePlatformRuntimeSupport("macos-only");
   const isWindows = usePlatformRuntimeSupport("windows-only");
   const isSupportedPlatform = isMacOS || isWindows;
@@ -135,6 +153,7 @@ export function CodexInstancesContent({
     null,
   );
   const [syncingAllRecords, setSyncingAllRecords] = useState(false);
+  const [editingAlias, setEditingAlias] = useState(false);
   const [showResumeSettings, setShowResumeSettings] = useState(false);
   const [autoSyncUpdating, setAutoSyncUpdating] = useState(false);
   const [showSyncSettingsModal, setShowSyncSettingsModal] = useState(false);
@@ -197,6 +216,7 @@ export function CodexInstancesContent({
   const resolvePresentation = useCallback((account: CodexAccount) => {
     // Read planBadgeStyle so style event rebuilds badge classes on instances.
     void planBadgeStyle;
+    void aliasRevision;
     const basePresentation = buildCodexAccountPresentation(account, t);
     if (relayBalanceDisabled && isCodexNewApiAccount(account)) {
       basePresentation.quotaItems = [];
@@ -213,7 +233,7 @@ export function CodexInstancesContent({
         return true;
       }),
     };
-  }, [relayBalanceDisabled, remoteUsage, t, planBadgeStyle, showCodeReviewQuota, showAdditionalQuota]);
+  }, [relayBalanceDisabled, remoteUsage, t, planBadgeStyle, aliasRevision, showCodeReviewQuota, showAdditionalQuota]);
 
   const accountsWithDisplayName = useMemo(
     () =>
@@ -626,6 +646,13 @@ export function CodexInstancesContent({
 
   const syncAllRecordsSettingsButton = (
     <div className="codex-sync-records-actions">
+      {storeAccounts.length > 0 && (
+        <button type="button" className="btn btn-secondary icon-only"
+          title={t("codex.accountAlias.edit")} aria-label={t("codex.accountAlias.edit")}
+          aria-expanded={editingAlias} onClick={() => setEditingAlias(open => !open)}>
+          <Pencil size={16} />
+        </button>
+      )}
       <button type="button" className="btn btn-secondary icon-only"
         disabled={!instanceStore.instances.length}
         onClick={() => setShowResumeSettings(true)}
@@ -650,6 +677,18 @@ export function CodexInstancesContent({
       </button>
     </div>
   );
+
+  // An unbound default profile still has a local desktop sign-in. Display it
+  // separately from the binding so this never changes launch behavior.
+  const showLocalDefaultAccount = defaultInstance &&
+    (defaultInstance.followLocalAccount || !defaultInstance.bindAccountId);
+  const localDisplayAccount = (localDisplayId
+    ? storeAccounts.find((account) => account.id === localDisplayId)
+    : null) ?? (defaultInstance?.followLocalAccount ? currentAccount : null);
+
+  const localName = localDisplayAccount && showLocalDefaultAccount
+    ? maskSensitiveValue(resolvePresentation(localDisplayAccount).displayName || localDisplayAccount.email, isPrivacyModeEnabledByDefault())
+    : null;
 
   const cliLaunchAccount = launchModal?.accountId ? accountMap.get(launchModal.accountId) : undefined;
   const cliLaunchAccountLabel = cliLaunchAccount
@@ -676,6 +715,22 @@ export function CodexInstancesContent({
             >
               <X size={14} />
             </button>
+          </div>
+        )}
+        {(editingAlias || localName) && (
+          <div className="codex-alias-toolbar">
+            {editingAlias && (
+              <CodexAccountAliasEditor accounts={storeAccounts} renderBadge={renderCodexPlanBadge}
+                onClose={() => setEditingAlias(false)}
+                mask={value => maskSensitiveValue(value, isPrivacyModeEnabledByDefault())} />
+            )}
+            {localName && localDisplayAccount && (
+              <div className="codex-instance-signin">
+                <span>{t(defaultInstance?.followLocalAccount ? 'codex.instances.followingLocal' : 'codex.instances.localSignIn')}</span>
+                <strong title={localName}>{localName}</strong>
+                {renderCodexPlanBadge(localDisplayAccount)}
+              </div>
+            )}
           </div>
         )}
         <PlatformInstancesContent

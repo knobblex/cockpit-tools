@@ -1038,14 +1038,13 @@ fn is_windows_antigravity_legacy_main_command_line(cmdline: &str) -> bool {
 #[cfg(target_os = "windows")]
 fn collect_antigravity_legacy_process_entries_from_sysinfo(
     expected_exe_path: &str,
+    (system, snapshot_empty): (System, bool),
 ) -> WindowsSysinfoProbeResult {
     let expected = normalize_path_for_compare(expected_exe_path);
     if expected.is_empty() {
         return WindowsSysinfoProbeResult::default();
     }
 
-    let (system, snapshot_empty) =
-        collect_windows_sysinfo_candidates(|name| name == "antigravity.exe");
     if snapshot_empty {
         return WindowsSysinfoProbeResult {
             snapshot_empty: true,
@@ -1387,10 +1386,34 @@ mod windows_antigravity_legacy_process_tests {
 #[cfg(target_os = "windows")]
 pub(crate) fn try_collect_antigravity_legacy_process_entries(
 ) -> Result<Vec<(u32, Option<String>)>, String> {
-    let expected = resolve_expected_antigravity_legacy_launch_path_for_match()
-        .ok_or_else(|| format!("{ANTIGRAVITY_DESKTOP_PROBE_FAILED} missing desktop launch path"))?;
-    if !strict_process_detect_enabled() {
-        let sysinfo_result = collect_antigravity_legacy_process_entries_from_sysinfo(&expected);
+    // Transactions resolve the path before taking a fresh snapshot for close/restart.
+    let expected = require_antigravity_desktop_path()?;
+    probe_antigravity_desktop(Some(expected))
+}
+
+#[cfg(target_os = "windows")]
+fn require_antigravity_desktop_path() -> Result<String, String> {
+    resolve_expected_antigravity_legacy_launch_path_for_match()
+        .ok_or_else(|| format!("{ANTIGRAVITY_DESKTOP_PROBE_FAILED} missing desktop launch path"))
+}
+
+#[cfg(target_os = "windows")]
+fn probe_antigravity_desktop(
+    verified_path: Option<String>,
+) -> Result<Vec<(u32, Option<String>)>, String> {
+    let snapshot = (!strict_process_detect_enabled())
+        .then(|| collect_windows_sysinfo_candidates(|name| name == "antigravity.exe"));
+    // Only a successful native snapshot can rule out a running app without a path.
+    let expected = match verified_path {
+        Some(path) => path,
+        None if snapshot.as_ref().is_some_and(|(system, failed)| {
+            !failed && system.processes().is_empty()
+        }) => return Ok(Vec::new()),
+        None => require_antigravity_desktop_path()?,
+    };
+    if let Some(snapshot) = snapshot {
+        let sysinfo_result =
+            collect_antigravity_legacy_process_entries_from_sysinfo(&expected, snapshot);
         if !sysinfo_result.needs_powershell_fallback() {
             return Ok(sysinfo_result.entries);
         }
@@ -1406,7 +1429,7 @@ pub(crate) fn try_collect_antigravity_legacy_process_entries(
 
 pub fn collect_antigravity_legacy_process_entries() -> Vec<(u32, Option<String>)> {
     #[cfg(target_os = "windows")]
-    return try_collect_antigravity_legacy_process_entries().unwrap_or_else(|err| {
+    return probe_antigravity_desktop(None).unwrap_or_else(|err| {
         crate::modules::logger::log_warn(&format!("[AG Legacy Probe] {err}"));
         Vec::new()
     });
@@ -2735,7 +2758,7 @@ fn collect_workbuddy_process_entries_from_powershell(
             Err(_) => continue,
         };
         let lower = cmdline.to_lowercase();
-        if is_helper_command_line(&lower) || lower.contains("crashpad_handler") {
+        if workbuddy_acp_launcher(&lower) || is_helper_command_line(&lower) || lower.contains("crashpad_handler") {
             continue;
         }
         let dir = extract_user_data_dir_from_command_line(cmdline).and_then(|value| {
@@ -2791,7 +2814,7 @@ fn collect_workbuddy_process_entries_from_sysinfo(
             .map(|arg| arg.to_string_lossy().to_lowercase())
             .collect::<Vec<String>>()
             .join(" ");
-        if is_helper_command_line(&args_line) || args_line.contains("crashpad_handler") {
+        if workbuddy_acp_launcher(&args_line) || is_helper_command_line(&args_line) || args_line.contains("crashpad_handler") {
             continue;
         }
 
@@ -3086,15 +3109,10 @@ pub fn collect_codebuddy_process_entries() -> Vec<(u32, Option<String>)> {
 
 pub fn collect_codebuddy_cn_process_entries() -> Vec<(u32, Option<String>)> {
     let expected_launch = resolve_expected_codebuddy_cn_launch_path_for_match();
-    if expected_launch.is_none() {
-        return Vec::new();
-    }
+    let Some(expected) = expected_launch.as_deref() else { return Vec::new() };
 
     #[cfg(target_os = "windows")]
     {
-        let expected = expected_launch
-            .as_deref()
-            .expect("expected launch path must exist");
         return resolve_windows_probe_with_sysinfo_first(
             "CodeBuddy CN",
             strict_process_detect_enabled(),
@@ -3121,13 +3139,7 @@ pub fn collect_codebuddy_cn_process_entries() -> Vec<(u32, Option<String>)> {
                     Ok(value) => value,
                     Err(_) => continue,
                 };
-                let lower = cmdline.to_lowercase();
-                let is_codebuddy = lower.contains("codebuddy cn.app/contents/macos/")
-                    || lower.contains("codebuddy.app/contents/macos/");
-                if !is_codebuddy {
-                    continue;
-                }
-                if lower.contains("crashpad_handler") || is_helper_command_line(&lower) {
+                if !codebuddy_cn_main_matches(cmdline, expected) {
                     continue;
                 }
                 let dir = extract_user_data_dir_from_command_line(cmdline);
@@ -3412,7 +3424,7 @@ pub fn collect_workbuddy_process_entries() -> Vec<(u32, Option<String>)> {
                 if !cmd_lower.contains("workbuddy") && !exe_path.contains("/workbuddy") {
                     continue;
                 }
-                if is_helper_command_line(&cmd_lower) {
+                if workbuddy_acp_launcher(&cmd_lower) || is_helper_command_line(&cmd_lower) {
                     continue;
                 }
                 let dir = extract_user_data_dir_from_command_line(&cmdline_str);

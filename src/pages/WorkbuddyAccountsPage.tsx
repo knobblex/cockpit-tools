@@ -4,6 +4,7 @@ import { ChevronRight, Crosshair, Sparkles } from 'lucide-react';
 import { PlatformOverviewTabsHeader, PlatformOverviewTab } from '../components/platform/PlatformOverviewTabsHeader';
 import { WorkbuddyInstancesContent } from './WorkbuddyInstancesPage';
 import { useWorkbuddyAccountStore } from '../stores/useWorkbuddyAccountStore';
+import { isWorkbuddyAuthError, workbuddyNeedsReauthorization } from '../utils/workbuddyAuth';
 import * as workbuddyService from '../services/workbuddyService';
 import { syncWorkbuddyToCodebuddyCn } from '../services/codebuddyCnService';
 import {
@@ -18,7 +19,7 @@ import { useWorkbuddyProbeAutoRecheck } from '../hooks/useWorkbuddyProbeAutoRech
 import { WorkbuddyCheckinModal } from '../components/codebuddy-suite/CodebuddySuiteCheckinModal';
 import { CodebuddySessionManager } from '../components/codebuddy/CodebuddySessionManager';
 import { CodebuddySuiteAccountsSharedView, type CodebuddySuiteAccountsPlatformConfig } from '../components/codebuddy-suite/CodebuddySuiteAccountsSharedView';
-import { compareCurrentAccountFirst } from '../utils/currentAccountSort';
+import { useWorkbuddySort, workbuddyDefaultSort } from '../components/workbuddy/WorkbuddyAccountSort';
 import { WorkbuddyCreditsDialog, WorkbuddyCreditsSummary } from '../components/codebuddy-suite/WorkbuddyCredits';
 import { getWorkbuddyCredits, getWorkbuddyExpiringCredits, hasWorkbuddyExpiringCredits } from '../utils/workbuddyCredits';
 import {
@@ -86,7 +87,8 @@ const workbuddyPlatformConfig: CodebuddySuiteAccountsPlatformConfig<WorkbuddyAcc
   },
   getDisplayEmail: (account) => getWorkbuddyAccountDisplayEmail(account),
   getPlanBadge: (account) => getCodebuddySuitePlanBadge('workbuddy', account),
-  getUsage: (account) => getWorkbuddyUsage(account),
+  getUsage: getWorkbuddyUsage,
+  isAuthExpired: workbuddyNeedsReauthorization,
   getQuotaGroups: (account, t) => getWorkbuddyQuotaCategoryGroups(account, t),
   hasQuotaData: (_account, groups) => groups.some((g) => g.items.length > 0),
   usagePrefix: 'workbuddy',
@@ -101,6 +103,7 @@ export function WorkbuddyAccountsPage() {
   const [creditAccountId, setCreditAccountId] = useState<string | null>(null);
   const [launchAccountId, setLaunchAccountId] = useState<string | null>(null);
   const [probeAccountId, setProbeAccountId] = useState<string | null>(null);
+  const [probeOpen, setProbeOpen] = useState(false);
   const [probeVersion, setProbeVersion] = useState(0);
   const store = useWorkbuddyAccountStore();
 
@@ -121,10 +124,12 @@ export function WorkbuddyAccountsPage() {
 
   const page = useProviderAccountsPage<WorkbuddyAccount>({
     platformKey: 'WorkBuddy',
+    defaultSortBy: workbuddyDefaultSort(),
     oauthLogPrefix: 'WorkbuddyOAuth',
     flowNoticeCollapsedKey: WORKBUDDY_FLOW_NOTICE_COLLAPSED_KEY,
     exportFilePrefix: 'workbuddy_accounts',
     oauthTabKeys: ['oauth'],
+    isAuthExpiredError: isWorkbuddyAuthError,
     store: {
       accounts: store.accounts,
       currentAccountId: store.currentAccountId,
@@ -133,7 +138,7 @@ export function WorkbuddyAccountsPage() {
       fetchAccounts: store.fetchAccounts,
       fetchCurrentAccountId: store.fetchCurrentAccountId,
       deleteAccounts: store.deleteAccounts,
-      refreshToken: (id) => store.refreshToken(id).catch(workbuddyService.workbuddyAuthError),
+      refreshToken: store.refreshToken,
       refreshAllTokens: store.refreshAllTokens,
       setCurrentAccountId: store.setCurrentAccountId,
       updateAccountTags: store.updateAccountTags,
@@ -158,35 +163,25 @@ export function WorkbuddyAccountsPage() {
     if (!page.showAddModal) setReauthTarget(null);
   }, [page.showAddModal]);
 
-  const accountsForInstances = useMemo(
-    () =>
-      [...store.accounts].sort((a, b) => {
-        const currentFirstDiff = compareCurrentAccountFirst(a.id, b.id, store.currentAccountId);
-        if (currentFirstDiff !== 0) {
-          return currentFirstDiff;
-        }
-        const diff = b.created_at - a.created_at;
-        return page.sortDirection === 'desc' ? diff : -diff;
-      }),
-    [page.sortDirection, store.accounts, store.currentAccountId],
-  );
+  const sorting = useWorkbuddySort(page, store.accounts, store.currentAccountId);
 
   const platformConfig = useMemo<CodebuddySuiteAccountsPlatformConfig<WorkbuddyAccount>>(() => ({
     ...workbuddyPlatformConfig,
-    getReauthorizationReason: (account) => workbuddyService.workbuddyNeedsReauthorization(account)
-      ? page.t('common.shared.oauth.reauthorizationRequired') : null,
+    allowOauthRestartOnError: !!reauthTarget,
     reauthorizingAccount: reauthTarget,
     onReauthorize: (account) => {
+      page.setMessage(null);
       setReauthTarget(account);
       page.openAddModal('oauth');
     },
-    renderQuotaSummary: (account) => {
+    renderQuotaSummary: (account, variant) => {
       if (account.enterprise_id) return null;
       const credits = getWorkbuddyCredits(account);
       return credits.left == null ? null : (
         <WorkbuddyCreditsSummary
           credits={credits}
           account={account}
+          table={variant === 'table'}
           onDetails={() => setCreditAccountId(account.id)}
         />
       );
@@ -197,11 +192,12 @@ export function WorkbuddyAccountsPage() {
       </button>
     ),
     // 每张卡片操作栏里的探测入口：点一下直接带上该账号打开探测弹窗
+    onBatchProbe: () => { setProbeAccountId(null); setProbeOpen(true); },
     renderCardActionExtra: (account) => (
       <button
         type="button"
         className="card-action-btn"
-        onClick={() => setProbeAccountId(account.id)}
+        onClick={() => { setProbeOpen(false); setProbeAccountId(account.id); }}
         title={page.t('workbuddy.modelProbe.title')}
         aria-label={page.t('workbuddy.modelProbe.title')}
         aria-haspopup="dialog"
@@ -232,7 +228,7 @@ export function WorkbuddyAccountsPage() {
     },
     // 卡片内的模型受限标识（切号前一眼确认）：可点 × 关闭
     renderCardNotice: (account) => <WorkbuddyProbeNotice accountId={account.id} />,
-  }), [page.openAddModal, page.t, probeVersion, reauthTarget]);
+  }), [page.openAddModal, page.setMessage, page.t, probeVersion, reauthTarget]);
   const creditAccount = store.accounts.find((account) => account.id === creditAccountId);
   const launchAccount = store.accounts.find((account) => account.id === launchAccountId);
   const launchPlan = launchAccount && getCodebuddySuitePlanBadge('workbuddy', launchAccount);
@@ -248,10 +244,11 @@ export function WorkbuddyAccountsPage() {
       {activeTab === 'sessions' ? (
         <CodebuddySessionManager platform="workbuddy" accounts={store.accounts as any} />
       ) : activeTab === 'instances' ? (
-        <WorkbuddyInstancesContent accountsForSelect={accountsForInstances} />
+        <WorkbuddyInstancesContent accountsForSelect={sorting.accounts} />
       ) : (
         <CodebuddySuiteAccountsSharedView
           accounts={store.accounts}
+          sorting={sorting}
           loading={store.loading}
           page={page}
           platformConfig={platformConfig}
@@ -261,7 +258,9 @@ export function WorkbuddyAccountsPage() {
             void refreshWorkbuddyLogLimits(true);
           }}
         />
+
       )}
+      {sorting.dialog}
       {creditAccount && (
         <WorkbuddyCreditsDialog
           key={creditAccount.id}
@@ -283,12 +282,13 @@ export function WorkbuddyAccountsPage() {
           onClose={() => setLaunchAccountId(null)}
         />
       )}
-      {probeAccountId && (
+      {(probeOpen || probeAccountId) && (
         <WorkbuddyModelProbeModal
           accounts={store.accounts}
           currentAccountId={store.currentAccountId}
+          selectedAccountIds={Array.from(page.selected)}
           lockedAccountId={probeAccountId}
-          onClose={() => setProbeAccountId(null)}
+          onClose={() => { setProbeOpen(false); setProbeAccountId(null); }}
         />
       )}
     </div>

@@ -1432,7 +1432,7 @@ pub(crate) fn read_enabled_profile_model_definitions(base_dir: &Path) -> Vec<Cod
     }
 }
 
-fn apply_model_reasoning_config_to_catalog(
+pub(crate) fn apply_model_reasoning_config_to_catalog(
     catalog: &mut serde_json::Value,
     definitions: &[CodexExperimentalModelDefinition],
 ) -> Result<(), String> {
@@ -2616,18 +2616,9 @@ fn apply_forced_login_method_to_config_toml(
     let mut doc = crate::modules::codex_config_format::read_codex_config_doc_from_str(&existing)
         .map_err(|e| format!("解析 config.toml 失败: {}", e))?;
 
-    let current = doc
-        .get(CODEX_CONFIG_FORCED_LOGIN_METHOD_KEY)
-        .and_then(|item| item.as_str())
-        .map(|value| value.trim().to_ascii_lowercase());
-    let Some(current) = current else {
-        return Ok(false);
-    };
-    if current == target {
+    if !crate::modules::codex_client_policy::align_login_method(&mut doc, target) {
         return Ok(false);
     }
-
-    doc[CODEX_CONFIG_FORCED_LOGIN_METHOD_KEY] = value(target);
     migrate_retired_chatgpt_default_in_doc(base_dir, &mut doc);
     let content = crate::modules::codex_config_format::codex_config_doc_to_string(&mut doc);
     crate::modules::codex_config_format::write_codex_config_toml_atomic(&config_path, &content)
@@ -3032,24 +3023,9 @@ fn account_syncs_model_catalog_to_codex(account: &CodexAccount) -> bool {
         && !account.api_model_catalog.is_empty()
 }
 
-fn sync_api_key_model_catalog_to_dir(
-    base_dir: &Path,
-    account: &CodexAccount,
-) -> Result<bool, String> {
-    sync_provider_catalog_to_dir(base_dir, account, false)
-}
-
 pub(crate) fn sync_discovered_provider_catalog_to_dir(
     base_dir: &Path,
     account: &CodexAccount,
-) -> Result<bool, String> {
-    sync_provider_catalog_to_dir(base_dir, account, true)
-}
-
-fn sync_provider_catalog_to_dir(
-    base_dir: &Path,
-    account: &CodexAccount,
-    direct_upstream: bool,
 ) -> Result<bool, String> {
     if !account_syncs_model_catalog_to_codex(account) {
         return Ok(false);
@@ -3087,12 +3063,8 @@ fn sync_provider_catalog_to_dir(
     let upstream_models = remote_catalog.as_ref().and_then(|c|c["models"].as_array()).map(|models|
         models.iter().filter_map(|m|m["slug"].as_str().map(str::to_owned)).collect())
         .unwrap_or_else(||normalize_api_model_catalog(account.api_model_catalog.clone()));
-    // 直连上游 / CDP 注入用上游真实模型 ID；其余按官方壳位分配。
-    let slots = if direct_upstream {
-        crate::modules::codex_local_access::raw_provider_model_slots(&upstream_models)
-    } else {
-        crate::modules::codex_local_access::provider_model_slots_for_account(account, &upstream_models)
-    };
+    // 账号凭据写入的是上游地址。只有实例网关接管地址后才能发布别名目录。
+    let slots = crate::modules::codex_local_access::raw_provider_model_slots(&upstream_models);
     let client_models = slots
         .iter()
         .map(|slot| slot.client_model.clone())
@@ -3146,6 +3118,7 @@ fn sync_provider_catalog_to_dir(
     crate::modules::codex_config_format::write_codex_config_toml_atomic(&config_path, &content)
         .map_err(|e| format!("写入 config.toml 失败: {}", e))?;
     cleanup_legacy_managed_model_catalogs(base_dir);
+    crate::modules::codex_local_access::invalidate_codex_model_cache(base_dir)?;
     // 模型目录变更后同步生图 header：无 gpt-image-2 时清掉残留 actor，避免客户端误开生图卡住。
     if let Err(err) = refresh_api_key_provider_projection_in_dir(base_dir, account) {
         logger::log_warn(&format!(
@@ -3186,7 +3159,7 @@ fn sync_or_cleanup_account_model_catalog_for_dir(
             let _ = cleanup_managed_model_catalog_for_dir(base_dir)?;
             return Ok(());
         }
-        let _ = sync_api_key_model_catalog_to_dir(base_dir, account)?;
+        let _ = sync_discovered_provider_catalog_to_dir(base_dir, account)?;
     } else {
         let _ = cleanup_managed_model_catalog_for_dir(base_dir)?;
         // 未同步受管目录时仍按账号 catalog 收敛 header（无 image 则清）。
@@ -3264,15 +3237,35 @@ fn cleanup_managed_model_catalog_for_dir(base_dir: &Path) -> Result<bool, String
     Ok(changed)
 }
 
+include!("codex_account_provider_catalog_repair.rs");
+
 /// 启动时按版本戳重建落后的受管模型目录。
 ///
 /// 目录内容用「旧目录里的模型清单 + 当前生成逻辑」重建，刷新结构/能力字段，
 /// 并为未自定义的默认清单补入新型号；展示名沿用旧目录，保留用户模型选择。
 pub(crate) fn rebuild_stale_managed_model_catalogs() -> usize {
     let mut rebuilt = 0usize;
-    for base_dir in managed_catalog_profile_dirs() {
+    let bindings = provider_repair_bindings();
+    let mut dirs = managed_catalog_profile_dirs();
+    dirs.extend(bindings.keys().cloned());
+    dirs.sort();
+    dirs.dedup();
+    for base_dir in dirs {
         let catalog_path = base_dir.join(CODEX_MANAGED_MODEL_CATALOG_FILE);
-        match rebuild_stale_managed_model_catalog(&base_dir) {
+        if !catalog_path.is_file() {
+            continue;
+        }
+        let result = (|| {
+            let _lease = try_acquire_profile_mutation_lease(&base_dir, "catalog-upgrade")?;
+            recover_model_config_import(&base_dir)?;
+            if crate::modules::codex_managed_model_catalog_version::needs_provider_route_check(&catalog_path)
+                && repair_provider_route(&base_dir, bindings.get(&base_dir))?
+            {
+                return Ok(true);
+            }
+            rebuild_stale_managed_model_catalog(&base_dir)
+        })();
+        match result {
             Ok(true) => {
                 rebuilt += 1;
                 logger::log_info(&format!(
@@ -3296,9 +3289,9 @@ pub(crate) fn rebuild_stale_managed_model_catalog(base_dir: &Path) -> Result<boo
     let catalog_path = base_dir.join(CODEX_MANAGED_MODEL_CATALOG_FILE);
     match version::catalog_refresh(&catalog_path) {
         CatalogRefresh::Current => return Ok(false),
-        CatalogRefresh::AcpInstructions(existing) => {
+        CatalogRefresh::Instructions(existing) => {
             let mut catalog = serde_json::from_str(&existing).map_err(|e| e.to_string())?;
-            if !version::refresh_acp_instructions(&mut catalog) {
+            if !version::refresh_catalog_instructions(&mut catalog) {
                 version::write_managed_catalog_meta(&catalog_path)?;
                 return Ok(false);
             }

@@ -94,8 +94,25 @@ fn read_existing_auth_file_object(
 
 fn merge_existing_auth_file_value(
     existing: Option<serde_json::Map<String, serde_json::Value>>,
-    next: serde_json::Value,
-) -> serde_json::Value {
+    mut next: serde_json::Value,
+) -> (serde_json::Value, bool) {
+    if let Some(previous) = &existing {
+        codex_login_metadata::preserve_unchanged_login_metadata(previous, &mut next);
+    }
+    // A normal launch rewrites last_refresh even when the actual credentials are
+    // unchanged. It must not repeatedly ask users to restart the same daemon.
+    let changed = existing.as_ref().is_none_or(|previous| {
+        [
+            "auth_mode",
+            "OPENAI_API_KEY",
+            "tokens",
+            "agent_identity",
+            "personal_access_token",
+        ]
+        .iter()
+        .any(|key| previous.get(*key) != next.get(*key))
+    });
+
     let mut merged = existing.unwrap_or_default();
     let stale_keys: Vec<String> = merged
         .keys()
@@ -110,7 +127,7 @@ fn merge_existing_auth_file_value(
             merged.insert(key, value);
         }
     }
-    serde_json::Value::Object(merged)
+    (serde_json::Value::Object(merged), changed)
 }
 
 fn build_merged_auth_file_value(
@@ -119,20 +136,38 @@ fn build_merged_auth_file_value(
 ) -> Result<(serde_json::Value, bool), String> {
     let next = build_auth_file_value(account)?;
     let existing = read_existing_auth_file_object(base_dir);
-    // A normal launch rewrites last_refresh even when the actual credentials are
-    // unchanged. It must not repeatedly ask users to restart the same daemon.
-    let changed = existing.as_ref().is_none_or(|previous| {
-        [
-            "auth_mode",
-            "OPENAI_API_KEY",
-            "tokens",
-            "agent_identity",
-            "personal_access_token",
-        ]
-        .iter()
-        .any(|key| previous.get(*key) != next.get(*key))
-    });
-    Ok((merge_existing_auth_file_value(existing, next), changed))
+    Ok(merge_existing_auth_file_value(existing, next))
+}
+
+#[cfg(test)]
+#[test]
+fn unchanged_oauth_login_preserves_metadata_without_signalling_a_credential_change() {
+    use serde_json::json;
+
+    let next = json!({"auth_mode": "chatgpt", "last_refresh": 2, "tokens": {
+        "id_token": "id", "access_token": "access", "refresh_token": "refresh",
+    }});
+    let mut old = next.clone();
+    old["last_refresh"] = json!(1);
+    old["tokens"]["login_owner_id"] = json!("owner");
+    old["tokens"]["oauth_provenance"] =
+        json!({"issuer": "https://example.org", "client_id": "cli"});
+    // Keyring reads pass through CodexAuthFile before reaching the same merge.
+    let typed: CodexAuthFile = serde_json::from_value(old.clone()).unwrap();
+    let mut stored = serde_json::to_value(typed).unwrap();
+    stored["extension"] = json!(42);
+    let (merged, changed) = merge_existing_auth_file_value(stored.as_object().cloned(), next);
+    assert!(!changed);
+    assert_eq!(merged["tokens"], old["tokens"]);
+    assert_eq!(merged["extension"], 42);
+    assert_eq!(merged["last_refresh"], 2);
+
+    let (switched, changed) = merge_existing_auth_file_value(
+        merged.as_object().cloned(),
+        json!({"auth_mode": "apikey", "OPENAI_API_KEY": "example"}),
+    );
+    assert!(changed);
+    assert!(switched.get("tokens").is_none());
 }
 
 fn build_auth_file_value(account: &CodexAccount) -> Result<serde_json::Value, String> {
@@ -153,53 +188,7 @@ fn build_auth_file_value(account: &CodexAccount) -> Result<serde_json::Value, St
         }));
     }
 
-    if account.tokens.access_token.trim().is_empty() {
-        return Err("OAuth 账号缺少 access_token，无法写入 auth.json".to_string());
-    }
-
-    // Access-token-only accounts: prefer official personal_access_token shape
-    // (no empty id_token / fabricated refresh) when neither id nor refresh exist.
-    if account.tokens.id_token.trim().is_empty()
-        && normalize_optional_ref(account.tokens.refresh_token.as_deref()).is_none()
-    {
-        // 官方 personal access token 形态：只写凭据字段，不写 auth_mode（兼容旧版 Codex 反序列化）。
-        return Ok(serde_json::json!({
-            "OPENAI_API_KEY": null,
-            "personal_access_token": account.tokens.access_token,
-        }));
-    }
-
-    // 与官方 codex `AuthDotJson` 一致：last_refresh 由 chrono 默认序列化（纳秒为 0 时不带小数位）。
-    let last_refresh = account
-        .token_updated_at
-        .and_then(|timestamp| chrono::DateTime::<chrono::Utc>::from_timestamp(timestamp, 0))
-        .and_then(|value| serde_json::to_value(value).ok());
-    let value = serde_json::to_value(CodexAuthFile {
-        auth_mode: Some(CODEX_AUTH_MODE_CHATGPT.to_string()),
-        openai_api_key: Some(serde_json::Value::Null),
-        base_url: None,
-        tokens: Some(CodexAuthTokens {
-            id_token: account.tokens.id_token.clone(),
-            access_token: account.tokens.access_token.clone(),
-            // Codex CLI's auth.json parser requires the refresh_token key to
-            // exist even for access-token-only accounts. Use an empty string so
-            // Cockpit can switch short-lived opaque `at-...` credentials without
-            // inventing a refresh token that would be sent to OAuth refresh.
-            refresh_token: Some(
-                normalize_optional_ref(account.tokens.refresh_token.as_deref()).unwrap_or_default(),
-            ),
-            // Missing id_token metadata must not discard an available workspace identity.
-            // Preserve an explicit stored identity; otherwise use the access-token claim.
-            account_id: normalize_optional_ref(account.account_id.as_deref()).or_else(|| {
-                extract_chatgpt_account_id_from_access_token(&account.tokens.access_token)
-            }),
-        }),
-        agent_identity: None,
-        personal_access_token: None,
-        last_refresh,
-    })
-    .map_err(|e| format!("auth.json 序列化失败: {}", e))?;
-    Ok(value)
+    crate::modules::codex_client_policy::oauth_auth_value(account)
 }
 
 #[cfg(target_os = "macos")]
@@ -534,6 +523,12 @@ pub fn read_managed_projection_account_id_from_dir(base_dir: &Path) -> Option<St
     read_managed_projection_from_dir(base_dir).map(|projection| projection.account_id)
 }
 
+pub(super) fn managed_runtime_credential_owner(base_dir: &Path, runtime_id: &str) -> Option<String> {
+    read_managed_projection_from_dir(base_dir)
+        .filter(|projection| projection.account_id == runtime_id)
+        .and_then(|projection| projection.credential_account_id)
+}
+
 pub(crate) fn has_managed_oauth_api_projection(base_dir: &Path) -> bool {
     read_managed_projection_from_dir(base_dir).is_some_and(|projection| {
         projection.credential_account_id.as_deref().is_some_and(|owner| {
@@ -618,7 +613,7 @@ pub(crate) fn resolve_oauth_auth_backup_for_restore(
             let existing = serde_json::from_str::<serde_json::Value>(backup_text)
                 .ok()
                 .and_then(|value| value.as_object().cloned());
-            let restored =
+            let (restored, _) =
                 merge_existing_auth_file_value(existing, build_auth_file_value(&account)?);
             return serde_json::to_string_pretty(&restored)
                 .map_err(|error| format!("序列化恢复的 OAuth 凭据失败: {error}"));
@@ -1407,7 +1402,7 @@ pub(crate) fn build_projection_bundle_for_remote(
     })
 }
 
-fn configured_codex_wsl_config_dir() -> Option<PathBuf> {
+pub(super) fn configured_codex_wsl_config_dir() -> Option<PathBuf> {
     #[cfg(not(target_os = "windows"))]
     {
         None
@@ -1416,15 +1411,14 @@ fn configured_codex_wsl_config_dir() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     {
         let cfg = crate::modules::config::get_user_config();
-        if !cfg.codex_sync_wsl {
-            return None;
-        }
-        let trimmed = cfg.codex_wsl_config_dir.trim();
-        if trimmed.is_empty() {
-            return None;
-        }
-        Some(PathBuf::from(trimmed))
+        codex_wsl_target(cfg.codex_sync_wsl, &cfg.codex_wsl_config_dir)
     }
+}
+
+#[cfg(any(target_os = "windows", test))]
+pub(super) fn codex_wsl_target(enabled: bool, dir: &str) -> Option<PathBuf> {
+    let dir = dir.trim();
+    (enabled && !dir.is_empty()).then(|| PathBuf::from(dir))
 }
 
 fn sync_default_codex_account_to_wsl<F>(account_id: &str, write_bundle: F)
@@ -1435,6 +1429,7 @@ where
         return;
     };
 
+    crate::modules::codex_local_access::wsl::cancel_pending();
     match write_bundle(&wsl_dir) {
         Ok(()) => logger::log_info(&format!(
             "[Codex切号] 已同步默认账号到 WSL 配置目录: account_id={}, target_dir={}",

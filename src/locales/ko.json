@@ -119,7 +119,15 @@
     "cliMissing": "agy를 찾을 수 없습니다. 공식 Antigravity CLI를 설치한 후 다시 시도하세요.",
     "terminalFailed": "터미널을 준비하지 못했습니다. {{error}}",
     "switchedTerminalFailed": "계정은 전환되었지만 터미널을 열지 못했습니다. {{error}}",
-    "quickSwitchSetting": "Antigravity IDE 빠른 전환에 적용됩니다. 계정 대화 상자에서는 실행 여부를 매번 선택할 수 있습니다."
+    "quickSwitchSetting": "Antigravity IDE 빠른 전환에 적용됩니다. 계정 대화 상자에서는 실행 여부를 매번 선택할 수 있습니다.",
+    "reloadUnconfirmed": "계정을 전환했으나 서비스 재시작을 확인할 수 없습니다. 선택한 클라이언트를 직접 다시 시작하세요.",
+    "desktopAccountSelected": "Cockpit에서 {{email}} 계정을 선택했습니다. Antigravity에 로그인된 계정을 확인하세요.",
+    "syncT3Code": "T3 Code의 Antigravity 계정도 함께 교체",
+    "syncT3CodeHint": "로컬 T3 Code의 Antigravity 제공자 자격 증명을 함께 업데이트합니다(Team / 통합 인증 지원).",
+    "t3CodeSyncFailed": "계정은 전환되었지만 T3 Code 동기화에 실패했습니다. {{error}}",
+    "t3CodeSyncedLive": "T3 Code 동기화됨(즉시 적용)",
+    "t3CodeSyncedSaved": "T3 Code 동기화됨(다음 실행 또는 다시 로드 시 적용)",
+    "t3CodeNotFound": "T3 Code 설치 또는 데이터 디렉터리를 찾을 수 없습니다."
   },
   "pelican": {
     "caseKinds": {
@@ -208,7 +216,11 @@
       "historyMissing": "테스트 기록을 찾을 수 없습니다.",
       "invalidId": "기록 식별자가 올바르지 않습니다.",
       "providerUnavailable": "공급자 또는 저장된 API 키를 사용할 수 없습니다.",
-      "providerChanged": "공급자 주소나 프로토콜이 변경되었습니다. 새 테스트를 시작하세요."
+      "providerChanged": "공급자 주소나 프로토콜이 변경되었습니다. 새 테스트를 시작하세요.",
+      "fingerprintDataUnavailable": "참조 감지기 데이터를 불러올 수 없습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.",
+      "fingerprintImageRequired": "이미지 모드에서는 시작 전에 챌린지 이미지를 렌더링해야 합니다.",
+      "fingerprintImageFailed": "챌린지 이미지 렌더링에 실패했습니다.",
+      "fingerprintProbeUnavailable": "이 대상에서는 토크나이저 탐색을 사용할 수 없습니다."
     },
     "title": "계정 성능 검사",
     "description": "같은 문제로 계정 성능을 병렬 비교합니다. 한 문제로 성능 저하를 판단할 수 없습니다.",
@@ -281,7 +293,93 @@
     "providerModelMismatch": "모델 불일치: 요청 {{requested}}, 응답 {{responded}}.",
     "providerSearch": "공급자 또는 키 이름 검색",
     "providerEmpty": "일치하는 공급자가 없습니다",
-    "providerClear": "선택 해제"
+    "providerClear": "선택 해제",
+    "fingerprint": {
+      "modeSwitchAria": "테스트 모드",
+      "modeBenchmark": "능력 벤치마크",
+      "modeFingerprint": "모델 지문",
+      "resultsTitle": "모델 지문 감지 결과",
+      "description": "Dubias의 3회 난수 출력 선호도로 실제 모델을 판별합니다. 공식 OAuth 계정과 API 공급자를 한 배치에서 함께 비교할 수 있습니다.",
+      "disclaimer": "확률은 Dubias 참조 뱅크 내 폐쇄 집합 상대 추정치이며 교차 검증 용도로만 참고하세요.",
+      "bankTitle": "Dubias 참조 뱅크",
+      "bankReady": "{{models}}개 모델 · 빌드 {{date}}",
+      "bankWillDownload": "미다운로드(첫 실행 시 약 7.5 MB 자동 다운로드)",
+      "bankRefresh": "업데이트 확인",
+      "bankDownloadNow": "지금 다운로드",
+      "bankModels": "참조 모델 {{count}}개",
+      "bankBuiltAt": "빌드 시각",
+      "sourceAccounts": "공식 계정",
+      "sourceProviders": "API 공급자",
+      "mixedBatchHint": "두 탭을 모두 선택해 한 배치에서 나란히 비교할 수 있습니다.",
+      "accountModel": "계정 모델",
+      "advancedOptions": "고급 옵션",
+      "imageModeLabel": "이미지 챌린지 모드",
+      "imageModeHelp": "프롬프트를 무작위 흑백 PNG로 렌더링해 중계 서버 키워드 차단을 줄입니다. 비전 입력 지원 모델이 필요합니다.",
+      "imageModeBadge": "이미지 모드",
+      "tokenizerOptionLabel": "차분 토크나이저 탐색",
+      "tokenizerOptionHelp": "12–22회의 짧은 추가 요청으로 토크나이저를 식별하고 입력 기준선 변동을 감지합니다.",
+      "tokenizerLabel": "토크나이저",
+      "tokenizerProbing": "탐색 중 {{done}}/{{total}}",
+      "tokenizerClass": "토크나이저 분류",
+      "rawTokenizerReport": "원본 토크나이저 보고서",
+      "requestSummary": "대상 {{targets}}개 · 기본 요청 {{requests}}회",
+      "probeExtraSummary": "추가 토크나이저 탐색 최대 {{max}}회",
+      "preparingImages": "챌린지 이미지 렌더링 중…",
+      "startAction": "지문 감지 시작",
+      "requested": "요청 모델",
+      "returned": "응답 모델",
+      "challengeIndex": "라운드 {{index}}",
+      "prediction": "예측 모델",
+      "probUnavailable": "미보정",
+      "sequencePassed": "수열 검증 통과",
+      "baselineDriftHint": "동일한 기준선 요청의 입력 토큰 수가 달라졌습니다({{start}} → {{end}}). 동적 삽입 내용, 라우팅 변경 또는 사용량 집계 차이가 있을 수 있습니다.",
+      "baselineRange": "기준선 토큰: {{start}} → {{end}}",
+      "stopProbe": "보조 탐색 중지",
+      "inspectDetails": "상세 보기",
+      "detailOverview": "후보 순위",
+      "detailSamples": "3회 수집",
+      "detailTokenizer": "토크나이저 보고서",
+      "transport": "전송 경로",
+      "family": "모델 계열",
+      "probability": "신뢰도",
+      "score": "점수",
+      "phase": {
+        "preparing": "참조 데이터 준비 중…",
+        "sampling": "3회 챌린지 수집 중…",
+        "scoring": "지문 점수 계산 중…",
+        "probing": "토크나이저 탐색 실행 중…",
+        "finished": "완료됨"
+      },
+      "verdict": {
+        "match": "요청 모델과 일치",
+        "same_family": "동일 계열·다른 버전",
+        "mismatch": "요청 모델과 큰 차이",
+        "low_confidence": "신뢰도 낮음",
+        "unlisted": "참조 뱅크 미등록 모델",
+        "not_model": "비정상 수열 — 순위 보류",
+        "unscorable": "유효 숫자 부족으로 채점 불가"
+      },
+      "warning": {
+        "response_model_changed": "검사 중 응답 모델 변경됨",
+        "low_confidence": "신뢰도 75% 미만",
+        "sequence_rejected": "수열 이상 감지",
+        "baseline_drift": "입력 기준선 변동",
+        "partial_samples": "일부 샘플만 유효",
+        "calibration_unavailable": "확률 보정 불가",
+        "claimed_model_unlisted": "요청 모델 미등록"
+      },
+      "tokenizerStatus": {
+        "pending": "대기 중",
+        "running": "탐색 중",
+        "completed": "완료",
+        "stopped": "조기 중지됨",
+        "unavailable": "입력 토큰 정보 없음",
+        "failed": "탐색 실패"
+      },
+      "effortDefault": "기본값 (생략)",
+      "effortNone": "없음",
+      "effortMinimal": "최소"
+    }
   },
   "proxyManagement": {
     "subtitle": "공유 프록시, 기본 경로, 계정 연결을 관리합니다.",
@@ -320,7 +418,10 @@
       "appPathMissingAfterSwitch": "계정이 전환되었습니다. 실행 전에 클라이언트 경로를 설정하세요.",
       "switchBusy": "이 클라이언트에서 계정 전환이 진행 중입니다. 완료된 후 다시 시도하세요.",
       "quotaUnsupported": "이 계정 유형은 이 명령으로 할당량을 실시간 새로고침할 수 없습니다. --refresh 없이 저장된 할당량을 조회하세요.",
-      "quotaRefreshFailed": "최신 할당량 새로고침에 실패했습니다. --refresh 없이 저장된 할당량을 조회하세요."
+      "quotaRefreshFailed": "최신 할당량 새로고침에 실패했습니다. --refresh 없이 저장된 할당량을 조회하세요.",
+      "invalidTag": "태그는 비어 있을 수 없으며 최대 20자까지 입력할 수 있습니다.",
+      "groupNotFound": "요청한 Codex 계정 그룹을 찾을 수 없습니다.",
+      "groupNameAmbiguous": "같은 이름의 Codex 계정 그룹이 여러 개 있습니다. 대신 그룹 ID를 사용하세요."
     },
     "previewTruncated": "미리보기에는 내용의 일부만 표시됩니다. 복사하거나 다운로드할 때는 전체 JSON이 포함됩니다.",
     "collapseAll": "전체 접기",
@@ -499,7 +600,11 @@
       "tierAdjusted": "표준으로 조정됨",
       "averageCache": "평균 캐시 적중률",
       "ownerQuotaExhausted": "기존 계정의 사용 한도를 모두 소진했습니다. 한도가 초기화될 때까지 기다리거나, 사용량이 남아 있는 계정으로 새 대화를 시작하세요.",
-      "ownerQuotaResendInput": "이전 응답이 속한 계정이 사용 한도에 도달했습니다. previous_response_id 없이 전체 대화 입력을 다시 보내세요."
+      "ownerQuotaResendInput": "이전 응답이 속한 계정이 사용 한도에 도달했습니다. previous_response_id 없이 전체 대화 입력을 다시 보내세요.",
+      "choiceCatalogMissing": "공급자 목록에 모델을 추가하고 저장하세요. 테스트 경로는 임시입니다.",
+      "accountRefreshFailed": "계정 할당량을 갱신하지 못했습니다. 다시 시도하세요.",
+      "quotaReadFailed": "최신 할당량을 불러오지 못했습니다. 다시 시도하세요.",
+      "quotaReadAfterRefreshFailed": "계정 할당량을 갱신했지만 최신 통계를 불러오지 못했습니다."
     },
     "apiKeyAccount": "API Key 계정",
     "status": "상태",
@@ -708,7 +813,8 @@
         "empty": "가져올 데이터가 없습니다.",
         "sizeLimit": "파일은 {{limit}} MiB 이하여야 합니다.",
         "countLimit": "한 번에 최대 {{count}}개 계정을 가져올 수 있습니다.",
-        "itemFailed": "항목 {{index}}: {{error}}"
+        "itemFailed": "항목 {{index}}: {{error}}",
+        "invalidJsonAt": "JSON 형식이 올바르지 않습니다. {{line}}행 {{column}}열을 확인하세요."
       },
       "externalImport": {
         "bundleInvalidJson": "가져오기 패키지가 유효한 JSON이 아닙니다",
@@ -783,7 +889,21 @@
         "manualCallbackLabel": "수동으로 콜백 URL 입력",
         "manualCallbackPlaceholder": "전체 콜백 URL을 붙여넣으세요. 예: http://localhost:1455/auth/callback?code=...&state=...",
         "devtoolsLogin": "WeChat 개발자 도구로 로그인",
-        "devtoolsDesc": "WeChat으로 QR 코드를 스캔하고 로그인을 확인하면 CodeBuddy CN 계정이 추가됩니다."
+        "devtoolsDesc": "WeChat으로 QR 코드를 스캔하고 로그인을 확인하면 CodeBuddy CN 계정이 추가됩니다.",
+        "accountSaved": "계정이 저장되었습니다",
+        "accountSaveFailed": "계정을 저장하지 못했습니다",
+        "checkInApp": "앱에서 결과를 확인하세요",
+        "copyAuthLink": "인증 링크 복사",
+        "copyAuthFailed": "링크를 복사하지 못했습니다. 다시 시도하세요.",
+        "codeRejected": "이 인증 코드는 사용할 수 없습니다. 브라우저를 다시 열고 새 인증 코드를 붙여넣으세요.",
+        "sessionTimeout": "인증 시간이 초과되었습니다. 브라우저를 다시 여세요.",
+        "denied": "Google 액세스 권한을 받지 못했습니다. 다시 로그인하세요.",
+        "copyError": "오류 메시지 복사",
+        "retryLogin": "로그인을 완료할 수 없습니다. 브라우저를 다시 열고 시도하세요.",
+        "exchangeNetwork": "Google에 연결하지 못해 로그인을 완료할 수 없습니다. 네트워크와 프록시를 확인한 후 새 코드를 받으세요.",
+        "emptyCode": "agy가 코드를 받지 못했습니다. 로그인 링크를 다시 열고 새로 발급된 코드 전체를 붙여넣으세요.",
+        "codeLabel": "인증 코드",
+        "confirmCode": "인증 확인"
       },
       "refreshAll": "전체 새로고침",
       "refreshSuccess": "새로고침 완료",
@@ -980,7 +1100,18 @@
       "failed": "작업을 완료하지 못했습니다. 마지막 상태를 유지합니다. 다시 시도하세요.",
       "loginAttempt": "계정 미확인 로그인",
       "removed": "삭제된 로컬 계정"
-    }
+    },
+    "operationFailedTitle": "작업 실패",
+    "scrollHorizontally": "옆으로 스크롤하여 더 보기",
+    "accountExport": {
+      "summary": "선택 {{total}}개 · 내보냄 {{exported}}개 · 제외 {{excluded}}개 · 실패 {{failed}}개",
+      "retry": "실패 항목 재시도",
+      "unreadable": "다음 계정을 읽지 못했습니다. 파일에는 성공한 계정만 포함됩니다.",
+      "excluded": "다음 유형의 계정은 내보낼 수 없습니다",
+      "retryFailed": "재시도하지 못했습니다. 이미 불러온 계정은 유지됩니다.",
+      "incomplete": "계정 {{count}}개를 읽지 못해 내보내기가 완료되지 않았습니다."
+    },
+    "accountDeletePending": "계정 {{count}}개를 삭제했습니다. 임시 파일 정리가 남아 있습니다. {{error}}"
   },
   "geminiDesktop": {
     "title": "Gemini 데스크톱",
@@ -1583,7 +1714,9 @@
       "general": "일반",
       "network": "네트워크",
       "about": "정보",
-      "data": "데이터 관리"
+      "data": "데이터 관리",
+      "appearance": "모양",
+      "platforms": "플랫폼"
     },
     "general": {
       "accountLevelRefreshSummary": "설정 보기",
@@ -1614,7 +1747,7 @@
       "autoRefresh": "Antigravity IDE 자동 새로고침 할당량",
       "codexAutoRefresh": "Codex 자동 새로고침 할당량",
       "autoRefreshDesc": "백그라운드 업데이트 빈도",
-      "antigravityAutoRefreshDesc": "설정한 간격으로 Google API에서 할당량을 조회합니다. 이 조회를 중단하려면 자동 새로고침과 할당량 초기화 시 깨우기 작업을 끄세요. 할당량 표시가 실시간으로 동기화되면 현재 계정의 정기 조회를 건너뜁니다.",
+      "antigravityAutoRefreshDesc": "agy로 할당량을 주기적으로 확인합니다. 실시간 동기화 중에는 현재 계정을 건너뜁니다.",
       "codexAutoRefreshDesc": "백그라운드 업데이트 빈도",
       "autoRefreshDisabled": "비활성화됨",
       "autoRefreshCustom": "사용자 정의...",
@@ -1799,8 +1932,8 @@
       "sideNavLayoutDesc": "원래의 사이드바 레이아웃과 클래식 사이드바 레이아웃 간 전환",
       "sideNavLayoutOriginal": "원래 레이아웃",
       "sideNavLayoutClassic": "클래식 레이아웃",
-      "antigravityDualSwitchNoRestart": "재시작 없이 이중 전환",
-      "antigravityDualSwitchNoRestartDesc": "계정 전환 시 로컬 계정 데이터 기록과 확장 프로그램의 원활한 전환을 한 번에 수행하며, Antigravity IDE를 재시작하지 않습니다.",
+      "antigravityDualSwitchNoRestart": "창 유지",
+      "antigravityDualSwitchNoRestartDesc": "공유 로그인 시 선택한 클라이언트의 백그라운드 서비스를 다시 시작합니다. 독립 IDE는 확장 기능을 사용합니다. 프록시 변경 시 재시작이 필요할 수 있습니다.",
       "appAutoLaunch": "로그인 시 Cockpit Tools 시작",
       "appAutoLaunchDesc": "로그인 후 자동 실행. Windows 부팅 시 PowerShell 오류가 나면 끄세요.",
       "startupWakeupDisabled": "비활성화",
@@ -2010,7 +2143,8 @@
       "proxyNoProxy": "NO_PROXY 목록",
       "proxyNoProxyDesc": "쉼표로 구분하며, 일치한 호스트는 프록시를 우회합니다.",
       "proxyNoProxyPlaceholder": "예: 127.0.0.1,localhost,::1",
-      "proxyUrlRequired": "전역 프록시를 켠 경우 프록시 URL은 비워둘 수 없습니다."
+      "proxyUrlRequired": "전역 프록시를 켠 경우 프록시 URL은 비워둘 수 없습니다.",
+      "externalTitle": "외부 네트워크"
     },
     "about": {
       "appName": "Cockpit Tools​",
@@ -2406,13 +2540,13 @@
       "cliRequired": "CLI 미설치",
       "cliOutdated": "CLI 버전이 오래됨",
       "install": {
-        "bannerMissingTitle": "공식 할당량 조회를 위해 Antigravity CLI (agy) 설치 권장",
+        "bannerMissingTitle": "agy CLI 설치",
         "bannerOutdatedTitle": "agy v{{current}} 버전이 오래되었습니다 (v{{minimum}}+ 필요)",
-        "bannerDesc": "agy를 설치하지 않아도 할당량을 새로고침할 수 있습니다.",
+        "bannerDesc": "로그인 및 갱신에는 agy v{{version}} 이상이 필요합니다.",
         "installAction": "원클릭 설치",
         "upgradeAction": "원클릭 업데이트",
         "configureAction": "경로 설정",
-        "dismissAction": "닫기",
+        "dismissAction": "24시간 후 알림",
         "installingShort": "설치 중...",
         "modalTitle": "Antigravity CLI (agy) 설치 및 설정",
         "statusLabel": "현재 상태",
@@ -2443,8 +2577,27 @@
           "invalidPackage": "공식 매니페스트 또는 패키지 형식이 올바르지 않습니다.",
           "verifyFailed": "다운로드한 agy 실행 검증에 실패하여 기존 파일을 유지했습니다.",
           "generic": "agy 설치 실패: {{error}}"
-        }
-      }
+        },
+        "versionRequirements": "할당량 조회 v{{quota}} 이상 · Google 인증 v{{login}} 이상"
+      },
+      "methods": "할당량 조회 방식",
+      "timeout": "할당량 조회 시간 초과",
+      "official": "공식 CLI(권장)",
+      "officialHint": "기본적으로 공식 agy CLI로 할당량을 조회합니다. 실패해도 자동 전환되지 않습니다.",
+      "directRisk": "토큰 직접 조회(위험)",
+      "quotaDenied": "할당량 조회 권한 없음",
+      "subscriptionRequired": "구독 필요",
+      "identityMismatch": "CLI 계정 불일치",
+      "directWarning": "Google 약관 제6조는 외부 앱이 공식 실행 환경 밖에서 Antigravity OAuth 인증 정보를 직접 사용하는 것을 금지합니다. 위반하면 Antigravity 이용이 정지될 수 있습니다.",
+      "selected": "현재 방식: {{method}}",
+      "enableDirect": "이 계정만 직접 조회",
+      "restoreCli": "공식 CLI로 복귀",
+      "directScope": "이 계정에 한해 수동 및 자동 할당량 조회 시 Cockpit이 액세스 토큰을 Google에 직접 보냅니다. 언제든지 공식 CLI로 돌아갈 수 있습니다.",
+      "switchedFailed": "방식이 변경되었지만 조회에 실패했습니다. 다시 시도하거나 이전 방식으로 돌아가세요.",
+      "terms": "공식 약관",
+      "faq": "공식 FAQ",
+      "unsupported": "현재 이 계정의 할당량을 표시할 수 없습니다.",
+      "unsupportedShort": "할당량 미지원"
     },
     "recycleBinDescription": "삭제된 계정은 로컬에 보관되며 복원하거나 내보낼 수 있습니다. 복원 시 활성 계정이 바뀌거나 클라이언트가 자동으로 실행되지 않습니다.",
     "autoSwitch": {
@@ -2466,7 +2619,9 @@
     "confirmDelete": "{{email}} 계정을 삭제하시겠습니까?",
     "badge": {
       "gcpTos": "GCP ToS 계정",
-      "gcpTosTitle": "GCP ToS 계정"
+      "gcpTosTitle": "GCP ToS 계정",
+      "unifiedAuth": "통합 인증",
+      "unifiedAuthTitle": "agy 통합 OAuth로 로그인됨(Team / Enterprise 호환)"
     },
     "columns": {
       "email": "이메일",
@@ -2506,7 +2661,8 @@
     "view": {
       "compact": "간결 보기",
       "list": "목록 보기",
-      "grid": "카드 보기"
+      "grid": "카드 보기",
+      "saveFailed": "보기를 변경했지만 저장하지 못했습니다. 다시 선택해 주세요."
     },
     "filterLabel": "계정 필터",
     "filter": {
@@ -2539,11 +2695,11 @@
       "renamePlaceholder": "새 태그 이름",
       "renamingGlobal": "모든 계정에서 태그 이름 변경:",
       "title": "태그 편집",
-      "hint": "태그는 최대 {{max}}개까지 추가할 수 있으며, 각 태그는 최대 {{maxLength}}자입니다.",
+      "hint": "각 태그는 최대 {{maxLength}}자입니다.",
       "empty": "사용 가능한 태그가 없습니다",
       "suggestionsTitle": "태그 필터",
       "suggestionsEmpty": "사용 가능한 태그가 없습니다",
-      "inputPlaceholder": "태그 입력 ({{remaining}}개 남음)",
+      "inputPlaceholder": "태그 입력",
       "inputDisabledPlaceholder": "태그 한도에 도달했습니다",
       "add": "추가",
       "save": "태그 저장",
@@ -2646,7 +2802,27 @@
       "start": "OAuth 인증 시작",
       "continue": "인증 완료, 계속",
       "linkLabel": "인증 링크",
-      "generatingLink": "인증 링크 생성 중..."
+      "generatingLink": "인증 링크 생성 중...",
+      "pendingHint": "이메일과 메모를 저장한 뒤 나중에 계정 카드에서 인증할 수 있습니다.",
+      "targetHint": "위의 Google 계정으로 로그인한 후 인증 코드를 붙여넣으세요.",
+      "updateClient": "{{client}}을(를) {{version}} 이상으로 업데이트한 후 다시 시도하세요.",
+      "versionUnknown": "클라이언트 버전을 확인할 수 없습니다. 설치 경로를 확인한 후 다시 시도하세요.",
+      "modeUnified": "Google 인증",
+      "openGoogle": "Google로 로그인",
+      "authorizeNow": "지금 인증",
+      "method": "인증 방식",
+      "unifiedRecommended": "통합 인증(권장)",
+      "legacyCompatibility": "기존 인증(호환 모드)",
+      "tryLegacy": "기존 인증 시도",
+      "legacyWarning": "기존 방식은 로그인 후 계정을 먼저 저장한 다음 할당량을 확인합니다. Google 인증이 필요할 수 있으며 호환성 문제로 지원이 중단될 수 있습니다.",
+      "unifiedHint": "브라우저에서 Google에 로그인하고 표시된 코드를 복사하세요.",
+      "unifiedCallbackPlaceholder": "Google 인증 코드 붙여넣기",
+      "unifiedCliRequired": "Google 인증에는 공식 agy CLI(v1.5.28+)가 필요합니다. 먼저 설치하거나 경로를 지정하세요.",
+      "cliProbeTimeout": "agy 버전 확인 시간이 초과되었습니다. 다시 시도하세요.",
+      "cliProbeFailed": "버전을 확인하기 위해 agy를 실행할 수 없습니다. CLI 경로를 확인하고 다시 시도하세요.",
+      "cliProbeInvalidVersion": "agy 버전을 확인할 수 없습니다. agy --version 출력을 확인하세요.",
+      "unifiedCliOutdated": "설치된 agy CLI 버전이 너무 낮습니다. v1.5.28+로 업그레이드하세요.",
+      "googleCallbackError": "Google에서 OAuth 오류({{error}})를 반환했습니다. Team / Enterprise 계정이라면 \"통합 인증 (agy)\" 모드로 전환해 다시 시도하세요."
     },
     "token": {
       "desc": "refresh_token 또는 계정 JSON을 붙여넣어 일괄 가져오기.",
@@ -2877,7 +3053,7 @@
     "antigravitySwitchBusy": "Antigravity 계정을 전환 중입니다. 잠시 후 다시 시도하세요.",
     "antigravitySwitchPrepareTimeout": "Antigravity 계정 준비 시간이 초과되었습니다. 다시 시도하세요.",
     "antigravityWindowsCredentialStoreCapacity": "Windows 자격 증명 관리자가 가득 찼을 수 있습니다. 제어판의 사용자 계정에서 자격 증명 관리자를 열고, 더 이상 쓰지 않는 Windows 자격 증명만 제거한 뒤 다시 시도하세요.",
-    "antigravityUnifiedLoginUnavailable": "Antigravity 통합 로그인을 확인할 수 없습니다. 데스크톱 앱에 다시 로그인한 후 계정을 전환하세요.",
+    "antigravityUnifiedLoginUnavailable": "로그인 정보를 사용할 수 없습니다. 기존 Google 계정으로 다시 인증하세요.",
     "antigravityWindowsCredentialTooLarge": "이 자격 증명은 Windows의 항목당 한도인 2,560바이트를 초과합니다.",
     "antigravitySwitchStateSaveFailed": "클라이언트 인증 정보는 전환되었지만 로컬 계정 상태를 저장하지 못했습니다: {{error}}. 계정 전환을 다시 시도하세요.",
     "antigravityLegacyUnsupported": "여기서는 Antigravity 2.0.0 이상을 지원하지 않습니다. Antigravity 2.0.0 미만 버전을 선택하거나 Antigravity IDE를 사용하세요.",
@@ -2894,7 +3070,10 @@
     "actionRunning": "{{action}} 중...",
     "actionSuccess": "{{action}} 성공",
     "actionFailed": "{{action}} 실패: {{error}}",
-    "refreshFailed": "새로고침 실패"
+    "refreshFailed": "새로고침 실패",
+    "antigravityRenewalFailed": "요청에 실패했습니다. 연결을 확인하고 다시 시도하세요. 저장된 로그인 정보는 유지됩니다.",
+    "antigravityResumeLogin": "로그인 정보를 사용할 수 없습니다. 기존 Google 계정으로 다시 인증하면 작업을 계속합니다.",
+    "antigravityInsufficientScope": "필요한 권한이 없습니다. 기존 Google 계정으로 다시 인증하세요."
   },
   "wakeup": {
     "networkNotice": "깨우기 작업이나 테스트를 실행하면 Google에 모델 요청을 보냅니다. 추가 인증을 요구하거나 계정이 일시적으로 제한될 수 있습니다.",
@@ -2924,7 +3103,7 @@
       },
       "runHint": {
         "title": "검증 안내",
-        "line1": "지금 점검은 로컬 게이트웨이와 공식 Language Server 프로토콜로 Antigravity IDE 클라이언트를 모사해 최소 대화 요청을 전송합니다.",
+        "line1": "즉시 확인하면 agy의 ACP를 통해 짧은 채팅 요청을 보냅니다.",
         "line2": "이 과정에서 소량의 토큰(일반적으로 짧은 대화 1회)이 소모되며, 실제 소모량은 모델과 계정 정책에 따라 달라집니다.",
         "line3": "이 작업은 깨우기 작업 설정을 변경하지 않으며, 계정 가용성 점검 및 점검 기록 저장만 수행합니다.",
         "line4": "403이 반환되면 계정 인증 또는 이의 제기를 먼저 완료해야 합니다. 결과에 주소와 빠른 작업이 제공됩니다."
@@ -2966,7 +3145,7 @@
       "copyValidationUrl": "인증 URL 복사",
       "tosViolationTitle": "TOS 위반",
       "submitAppeal": "이의 제기",
-      "copyAppealUrl": "링크 복사",
+      "copyAppealUrl": "이의 제기 링크 복사",
       "copyDebugInfo": "디버그 정보 복사",
       "errorCode": "오류 코드: {{code}}",
       "trajectoryId": "트래젝터리 ID: {{id}}",
@@ -3212,7 +3391,10 @@
       "native": "Codex에서 자동으로 재개했거나 계속 실행 중입니다",
       "started": "Cockpit에서 새 턴을 시작했습니다",
       "skipped": "재개할 필요가 없어 건너뛰었습니다",
-      "pending": "확인 대기 중"
+      "pending": "확인 대기 중",
+      "pendingSessions": "일부 세션 확인 대기",
+      "attention": "세부 정보 보기",
+      "subagentOf": "하위 에이전트 {{agent}} · 상위 세션 {{parent}}"
     },
     "desktopResume": {
       "cancel": "재개 취소",
@@ -3233,7 +3415,8 @@
       "rejected": "Codex가 재개 요청을 거부했습니다.",
       "deduplicated": "이 재개 요청은 이미 처리했습니다.",
       "unavailable": "기존 대화에 연결하거나 재개 여부를 확인할 수 없습니다.",
-      "retry": "재개 다시 시도"
+      "retry": "재개 다시 시도",
+      "observed": "새 턴이 감지되었습니다"
     },
     "subagentDefaults": {
       "title": "하위 에이전트 기본값",
@@ -3349,7 +3532,20 @@
       "intervalInvalid": "1에서 1440 사이의 정수를 입력하세요.",
       "empty": "이 기간에 기록된 할당량이 없습니다.",
       "readFailed": "할당량 기록을 불러오지 못했습니다.",
-      "noAccount": "Codex 구독 계정을 추가하면 할당량 기록을 볼 수 있습니다."
+      "noAccount": "Codex 구독 계정을 추가하면 할당량 기록을 볼 수 있습니다.",
+      "zoomIn": "확대",
+      "zoomOut": "축소",
+      "spendable": "예비량 제외 잔여량",
+      "nextRise": "다음 회복",
+      "dailyCapacity": "일일 용량(주간 한도 ÷ 7)",
+      "observedDay": "24시간 기록 사용량",
+      "projection": "주기 유지 및 추가 사용과 구독 갱신이 없는 경우의 예상치",
+      "pool": "계정 풀 개요",
+      "reserve": "주간 권장 예비량",
+      "expiresFirst": "초기화 전 만료",
+      "poolHint": "최근 24시간 · 15분 간격 · 계정별 동일 가중치. 공백은 데이터 부족이며 회복량은 추정치입니다.",
+      "included": "이 기간의 Codex 계정",
+      "incomplete": "이 기간의 계정 {{total}}개 중 {{failed}}개의 기록이 없어 합계를 표시하지 않습니다."
     },
     "quotaRecovery": {
       "title": "할당량 회복 알림",
@@ -3374,7 +3570,7 @@
     },
     "launchErrors": {
       "guardianBudgetRepairFailed": "Codex에서 Guardian 예산 복구를 확인하지 못했습니다. 이 인스턴스의 Guardian 설정({{path}})을 확인한 후 다시 시도하세요.",
-      "sessionRestoreFailed": "세션 복구에 실패했고 백업 복원이 완료되지 않아 실행을 중단했습니다. 다시 시도하기 전에 로그와 백업을 확인하세요.",
+      "sessionRestoreFailed": "세션 복구에 실패했고 백업 복원이 완료되지 않았습니다. 다시 시도하기 전에 로그와 백업을 확인하세요.",
       "bindingFailed": "계정 연결을 확인할 수 없어 시작을 중단했습니다. 계정 전환을 다시 시도하세요.",
       "processScanFailed": "기존 백그라운드 프로세스를 확인할 수 없어 시작을 중단했습니다. 다시 시도하세요.",
       "proxyEntryFailed": "설정된 프록시를 시작할 수 없습니다. 다른 경로를 사용하지 않았습니다. 다시 시도하세요.",
@@ -3385,7 +3581,7 @@
     "oauthProxy": {
       "toggle": "프록시로 인증",
       "hint": "내장 창, 토큰 교환 및 첫 할당량 조회에 이 프록시를 사용합니다. 로그인에 팝업이 필요하면 이 옵션을 끄세요.",
-      "macUnavailable": "이 macOS 빌드는 내장 창의 프록시를 지원하지 않습니다.",
+      "macUnavailable": "내장 로그인 창에서 프록시를 사용하려면 macOS 14 이상이 필요합니다.",
       "reauthExit": "이 로그인은 다음 출구를 사용합니다: {{name}}",
       "urlLabel": "프록시 링크",
       "urlPlaceholder": "HTTP(S), SOCKS5 또는 노드 링크",
@@ -3520,7 +3716,11 @@
         "threadId": "세션 ID",
         "prompt": "이어서 실행할 프롬프트",
         "invalidId": "유효한 세션 UUID를 입력하세요.",
-        "promptRequired": "프롬프트를 입력하세요."
+        "promptRequired": "프롬프트를 입력하세요.",
+        "quotaResume": "24시간 내 풀 할당량 복구 시 재개 (데스크톱 앱 유지)",
+        "waitSeconds": "각 세션이 준비될 때까지 최대 대기 시간(초)",
+        "quotaRecovery": "이 계정의 할당량이 복구되면 이어서 실행",
+        "quotaRecoveryHint": "할당량을 새로 고칠 때 Cockpit은 이 세션에서 실행 중인 턴을 기록합니다. 할당량 소진으로 해당 턴이 실패하면 같은 계정과 작업 공간에서 다시 실행할 수 있을 때 이어서 실행할 프롬프트를 한 번만 보냅니다. Cockpit에서 시작한 데스크톱 세션이 필요합니다."
       },
       "syncAllRecords": {
         "action": "모든 인스턴스 기록 동기화",
@@ -3549,7 +3749,9 @@
           "commandMac": "macOS: pkill -9 -f \"CODEX_HOME=<dir>\"​",
           "commandWin": "Windows: taskkill /F /PID <pid> (CODEX_HOME 일치 항목)"
         }
-      }
+      },
+      "followingLocal": "기본 인스턴스의 연동 계정",
+      "localSignIn": "로컬 Codex 로그인"
     },
     "refreshSuccess": "할당량이 새로고침되었습니다",
     "refreshFailed": "할당량 새로고침 실패: {{error}}",
@@ -3645,7 +3847,8 @@
       "startingInstanceAfterReauth": "인증이 업데이트되었습니다. 인스턴스를 다시 시작합니다...",
       "startInstanceAfterReauthFailed": "인증은 업데이트되었지만 인스턴스를 시작하지 못했습니다: {{error}}",
       "reauthorizedAndStartedInstance": "재인증 후 인스턴스를 시작했습니다",
-      "apiTokenUsableDescription": "일부 로그인 자격 증명은 재인증이 필요합니다. 현재 액세스 토큰은 API 서비스에서 계속 사용할 수 있습니다."
+      "apiTokenUsableDescription": "일부 로그인 자격 증명은 재인증이 필요합니다. 현재 액세스 토큰은 API 서비스에서 계속 사용할 수 있습니다.",
+      "profileBusy": "다른 작업에서 이 Codex 프로필을 사용 중입니다. 작업이 끝나면 다시 시도하세요."
     },
     "current": "현재",
     "empty": {
@@ -4137,11 +4340,13 @@
           "recovering": "복구 중…",
           "recoverAll": "모두 복구",
           "resyncPool": "계정 풀 다시 동기화",
-          "reauthorizeHint": "계정 자격 증명이 만료되었습니다. 공식 로그인으로 다시 인증하세요. 스케줄러 초기화만으로는 복구되지 않습니다."
+          "reauthorizeHint": "계정 자격 증명이 만료되었습니다. 공식 로그인으로 다시 인증하세요. 스케줄러 초기화만으로는 복구되지 않습니다.",
+          "unconfirmedDetail": "계정 {{count}}개의 최신 계정 또는 할당량 정보를 아직 가져오지 못했습니다. 사용 가능 및 오류 계정 수에서 제외됩니다."
         },
         "emptyTitle": "계정 0개",
         "emptyHint": "서비스 멤버가 없습니다. 요청을 처리하려면 계정을 추가하세요.",
-        "paused": "일시 중지됨"
+        "paused": "일시 중지됨",
+        "unconfirmed": "확인 대기 {{count}}"
       },
       "testChatModel": "모델",
       "testChatClear": "대화 지우기",
@@ -4260,7 +4465,8 @@
       "resetCreditExpiryMinutes": "{{minutes}}분",
       "resetCreditExpiryExpired": "만료됨 · 상세 보기",
       "resetCreditExpiryUrgent": "곧 만료: {{time}} · {{duration}}",
-      "resetCreditExpiryNormal": "만료 {{time}} · {{duration}}"
+      "resetCreditExpiryNormal": "만료 {{time}} · {{duration}}",
+      "resetCreditReported": "서비스에서 {{count}}개를 보고했으나 세부 목록에 사용 가능한 카드가 없습니다."
     },
     "quotaError": {
       "badge": "할당량 오류",
@@ -4529,7 +4735,25 @@
       "runtimeConfigCodexCliPlaceholder": "예: /opt/homebrew/bin/codex",
       "runtimeConfigNodeLabel": "node 경로",
       "runtimeConfigNodePlaceholder": "예: /opt/homebrew/bin/node",
-      "runtimeConfigApplyHint": "변경 후 \"CLI 다시 확인\"을 누르면 저장되고 즉시 적용됩니다."
+      "runtimeConfigApplyHint": "변경 후 \"CLI 다시 확인\"을 누르면 저장되고 즉시 적용됩니다.",
+      "quotaSkipped": "건너뜀",
+      "quotaExhausted": "할당량을 소진하여 건너뜀",
+      "accountStaggerLabel": "계정 간 순차 간격",
+      "accountStaggerHint": "0보다 크면 1번 계정의 할당량 초기화 시에만 라운드를 시작하고, 나머지 계정을 이 간격으로 차례대로 깨웁니다.",
+      "accountStaggerInvalid": "0에서 1440 사이의 정수(분)를 입력하세요.",
+      "accountStaggerDisabledPoolHint": "API 서비스 풀 모드에서는 순차 대기열을 사용할 수 없습니다. 수동 계정 선택으로 전환하세요.",
+      "accountStaggerNeedTwoAccountsHint": "순차 깨우기를 적용하려면 최소 2개 계정을 선택하세요.",
+      "accountStaggerWindowWarn": "({{count}} − 1)개 계정 × {{minutes}}분 = {{total}}분으로 일반적인 5시간 주기를 초과합니다. 간격을 확인하세요.",
+      "accountStaggerOrderLabel": "깨우기 순서 (1번 계정이 초기화 기준)",
+      "accountStaggerAnchorBadge": "기준 계정",
+      "accountStaggerMoveUp": "위로 이동",
+      "accountStaggerMoveDown": "아래로 이동",
+      "scheduleStaggerBadge": "순차 간격 {{minutes}}분",
+      "staggerProgressLabel": "순차 대기열 {{completed}}/{{total}}",
+      "staggerNextAccount": "다음: {{account}} ({{time}})",
+      "cancelStaggerRound": "대기열 중지",
+      "noticeStaggerCancelled": "진행 중인 순차 깨우기 대기열을 중지했습니다",
+      "manualRunStaggerConfirm": "시차 깨우기 \"{{name}}\"을(를) 지금 시작할까요? 1번 계정을 즉시 깨우고, 나머지 {{rest}}개 계정은 {{minutes}}분 간격으로 백그라운드에서 순차 실행합니다."
     },
     "sessionManager": {
       "title": "세션 관리",
@@ -4711,7 +4935,8 @@
         "projectsSuccess": "복원 완료: 프로젝트 {{projects}}개, 소속 {{assignments}}개. 프로젝트 {{skipped}}개와 소속이 불명확한 대화 {{ambiguous}}개 제외.",
         "projectsPending": "이전 복원이 중단되었습니다. 대상 인스턴스를 종료하고 전체 복구로 미완료 쓰기를 복원하세요.",
         "projectsDeferred": "일부 프로젝트 정보의 처리가 보류되었습니다. 대상 인스턴스를 종료하고 빠른 복구를 재시도하거나 전체 복구를 사용하세요.",
-        "switchProjectsDeferred": "인증 정보는 업데이트됐지만 로컬 프로젝트 또는 대화 상태를 동기화하지 못했습니다. 해당 Codex 인스턴스를 종료한 뒤 Cockpit에서 다시 시작하세요."
+        "switchProjectsDeferred": "인증 정보는 업데이트됐지만 로컬 프로젝트 또는 대화 상태를 동기화하지 못했습니다. 해당 Codex 인스턴스를 종료한 뒤 Cockpit에서 다시 시작하세요.",
+        "restorePins": "백업에서 고정 복원"
       },
       "importModal": {
         "title": "세션 가져오기",
@@ -5304,7 +5529,7 @@
         "modelCustom": "사용자 지정 모델…",
         "modelLabel": "테스트 모델",
         "modelCustomPlaceholder": "모델 ID (예: gpt-6.1-sol)",
-        "modelHint": "선택: 공통 테스트 모델. 비우면 공급자 목록에서 자동 선택합니다."
+        "modelHint": "선택: 공통 테스트 모델. 비우면 공급자 목록에서 자동 선택합니다. 테스트는 계정 풀에서 사용하는 저장된 모델 목록을 변경하지 않습니다."
       },
       "enableAndStart": "시작",
       "instance": {
@@ -5436,6 +5661,13 @@
         "providerDefault": "공급자 기본값",
         "sharedSettings": "모델 목록과 기능은 선택한 범위에 적용됩니다. 프로토콜, 인증 방식, 주소는 공급자 공통 설정입니다.",
         "saveScope": "저장하면 공급자와 연결된 계정이 업데이트됩니다. 현재 계정이 영향을 받으면 로컬 Codex 설정과 자격 증명도 업데이트됩니다. 클라이언트는 자동으로 시작되지 않습니다."
+      },
+      "responsesTools": {
+        "title": "Responses 도구",
+        "auto": "자동 감지",
+        "search": "도구 검색",
+        "code_mode_only": "검색 및 코드 모드",
+        "hint": "자동 감지는 공급자 정보를 따릅니다. 지원하는 경우에만 직접 켜세요. 코드 모드는 해당 기능을 제공하는 모델에만 적용됩니다."
       }
     },
     "quickSwitch": {
@@ -5851,7 +6083,9 @@
         "accountConcurrencyUnlimited": "제한 없음",
         "accountConcurrencyHint": "이 계정의 동시 실행 한도를 재정의합니다(0은 제한 없음, 최대 64). 비워 두면 전역 설정을 따릅니다.",
         "accountConcurrencyInvalid": "0에서 64 사이의 정수를 입력하세요.",
-        "accountConcurrencySaveFailed": "계정 동시 실행 한도를 저장하지 못했습니다."
+        "accountConcurrencySaveFailed": "계정 동시 실행 한도를 저장하지 못했습니다.",
+        "chatToolSearch": "Chat 도구 검색",
+        "chatToolSearchHint": "함수 호출을 지원하는 Chat 공급자에서 Codex가 필요한 도구만 불러옵니다. 웹 검색은 켜지지 않습니다."
       },
       "validation": {
         "numberRange": "{{min}}에서 {{max}} 사이 숫자를 입력하세요"
@@ -5929,7 +6163,8 @@
         "officialDefaultSpeed": "공식 구독 경로는 속도 지정을 지원하지 않아 이번 요청은 기본 속도로 전송했습니다.",
         "sentTier": "게이트웨이 전송: {{tier}}",
         "originalTier": "원래 요청: {{tier}}",
-        "moreFilters": "추가 필터"
+        "moreFilters": "추가 필터",
+        "turnAccounting": "턴 단위 집계"
       },
       "timeouts": {
         "retryTitle": "전송 및 계정 재시도",
@@ -6025,6 +6260,21 @@
         "progress": "계정 설정 자동 복구 중 ({{attempt}}/{{total}})",
         "partialUnavailable": "일부 계정을 사용할 수 없습니다. 다른 계정은 계속 요청을 처리할 수 있습니다. 계정과 Key 연결을 확인하세요.",
         "unavailable": "계정 설정을 복구해야 합니다. 계정과 Key 연결을 확인한 후 다시 시도하세요."
+      },
+      "largeUpload": {
+        "title": "로컬 업로드 대기열",
+        "thresholdMib": "대기열 진입 기준",
+        "maxParallel": "동시 업로드 수",
+        "waitSeconds": "최대 대기 시간",
+        "recoverySeconds": "복구 시간",
+        "status": "준비 중 {{preparing}} · 업로드 중 {{active}}/{{limit}} · 대기 중 {{waiting}}",
+        "budget": "대기 슬롯 {{slots}} · 데이터 {{size}}",
+        "pressure": "출력을 기다리는 동안 새 대용량 요청을 일시 중지합니다. 작은 요청은 계속 보낼 수 있습니다.",
+        "counts": "시작 후 대기열 초과 {{rejected}}건 · 시간 초과 {{timedOut}}건",
+        "hint": "기본 HTTP Responses 요청(compact 포함)은 압축을 푼 크기가 기준에 도달하면 읽기를 멈추고 대기하며 응답 헤더를 받으면 업로드 슬롯을 반환합니다. 복구 시간은 대기열에 진입한 20 MiB 이상 요청에만 적용되며 더 짧은 기한과 재시도 제한이 우선합니다. 별도로 저장하면 즉시 적용됩니다.",
+        "readFailed": "대기열 설정 또는 상태를 읽을 수 없습니다. 다시 시도하거나 기본값을 복원하세요.",
+        "saveFailed": "저장 실패. 변경 사항이 유지됩니다. 다시 시도하세요.",
+        "invalid": "표시된 범위 안의 정수를 입력하세요."
       }
     },
     "apiKey": {
@@ -7383,7 +7633,34 @@
       "legacyReasonQuota": "잔여량 부족",
       "legacyReasonManual": "수동 초기화",
       "legacyReasonCheck": "백그라운드 확인"
-    }
+    },
+    "skydive": {
+      "trial": "체험",
+      "trialRemaining": "약 {{minutes}} / 60분 남음",
+      "resetAt": "초기화 {{date}}"
+    },
+    "accountAlias": {
+      "edit": "계정 표시 이름 편집",
+      "name": "표시 이름",
+      "placeholder": "비워 두면 이메일 표시",
+      "error": "표시 이름을 저장하지 못했습니다"
+    },
+    "switchOrder": {
+      "title": "전환 우선순위",
+      "default": "기본 순서",
+      "plan": "요금제",
+      "expiry": "만료 임박순",
+      "resetCredit": "사용 가능한 리셋 카드",
+      "resetCreditWithFirst": "사용 가능한 리셋 카드 우선",
+      "resetCreditWithoutFirst": "사용 가능한 리셋 카드 없음 우선",
+      "resetCreditHint": "만료되었거나 사용한 카드는 포함하지 않습니다. 정렬과 전환 과정에서 카드를 사용하지 않습니다.",
+      "hint": "후보를 순서대로 비교합니다. 단기 잔량을 사용하고 주간 한도만 있으면 주간 잔량을 사용합니다. 동률이면 마지막 사용이 가장 오래된 계정을 선택합니다.",
+      "limits": "자동 전환 기준",
+      "global": "전역 설정 사용",
+      "limitHint": "한 주기의 잔량이 기준 이하면 전환합니다. 0%는 모두 사용한 뒤 전환합니다."
+    },
+    "standaloneSwitchRequiresDesktop": "이 계정의 인스턴스 설정을 적용하려면 Cockpit Tools 데스크톱 앱을 실행하세요.",
+    "standaloneProfileMismatch": "터미널과 데스크톱 앱의 기본 Codex 폴더가 다릅니다. 대상 인스턴스에서 계정을 전환하세요."
   },
   "githubCopilot": {
     "title": "GitHub Copilot 계정 관리",
@@ -7500,7 +7777,12 @@
     "switchTo": "이 계정으로 전환",
     "noRecommendation": "더 나은 추천 없음",
     "noData": "데이터 없음",
-    "viewAllAccounts": "모든 계정 보기"
+    "viewAllAccounts": "모든 계정 보기",
+    "serviceMembers": "구성원",
+    "readUnavailable": "계정을 일시적으로 불러올 수 없습니다",
+    "readFailed": "{{names}} 불러오기 실패. 기존 데이터를 표시합니다.",
+    "readSlow": "{{names}} 불러오는 중. 기존 데이터가 최신이 아닐 수 있습니다.",
+    "readWaiting": "{{names}} 불러오기 대기 중"
   },
   "error": {
     "fileCorrupted": {
@@ -8617,7 +8899,7 @@
       "title": "CodeBuddy CN 계정 관리 안내 (클릭하여 펼치기/접기)",
       "desc": "계정 전환 시 CodeBuddy CN 로컬 인증 저장소를 읽고 시스템 자격 증명 서비스를 호출해 복호화 및 재암호화를 수행해야 합니다. 데이터는 로컬에서만 처리됩니다.",
       "permission": "권한 범위: CodeBuddy CN 인증 데이터베이스(state.vscdb)를 읽고, 시스템 자격 증명 기능(macOS Keychain / Windows DPAPI / Linux Secret Service)을 호출하여 복호화 및 다시 쓰기를 수행합니다.",
-      "network": "네트워크 범위: OAuth 로그인과 Token 갱신은 codebuddy.cn / copilot.tencent.com 요청이 필요하고, 할당량 조회는 과금 API를 호출합니다. 로컬 키나 자격 증명은 업로드되지 않습니다."
+      "network": "로그인, 인증 갱신 및 할당량 확인 시 필요한 계정 토큰을 copilot.tencent.com 또는 codebuddy.cn으로 전송합니다. QR 코드로 로그인할 때는 WeChat에도 연결합니다. 로그인 파일과 시스템 키는 이 기기에 보관됩니다."
     },
     "import": {
       "localDesc": "로컬 CodeBuddy CN 클라이언트 또는 JSON 파일에서 계정 데이터를 가져올 수 있습니다.",
@@ -8670,7 +8952,8 @@
       "signIn": "브라우저에서 WorkBuddy AI에 로그인하세요.",
       "switch": "인증 후 목록에서 국제판 계정을 전환할 수 있습니다.",
       "credits": "계정 카드에서 남은 크레딧을 확인하세요."
-    }
+    },
+    "dailyReset": "일일 한도 재설정 · {{time}}"
   },
   "workbuddy": {
     "errors": {
@@ -8933,6 +9216,16 @@
       "title": "WorkBuddy 토큰을 복사하지 않고 Native Rust 게이트웨이를 통해 연결합니다",
       "textOnlyTitle": "기존 Native ACP는 일반 텍스트만 지원합니다. 파일을 읽고 쓰거나 명령을 실행하려면 ‘Codex 도구 브리지’를 사용하세요.",
       "textOnlyAction": "Codex 연결(일반 텍스트)"
+    },
+    "sort": {
+      "activationFailed": "사용자 지정 정렬 사용 여부를 저장하지 못했습니다.",
+      "orderFailed": "계정 순서를 저장하지 못했습니다."
+    },
+    "recovery": {
+      "conflicts": "WorkBuddy에서 최근 변경 사항 {{count}}개를 유지했습니다. 복구 기록은 {{path}}에 있습니다.",
+      "failed": "WorkBuddy 세션을 복구하지 못했습니다. {{error}}",
+      "loginChanged": "WorkBuddy 로그인 상태가 변경되어 최신 상태를 유지했습니다. 다시 시도하세요.",
+      "loginUnavailable": "WorkBuddy 로그인 정보를 읽을 수 없습니다."
     }
   },
   "minimaxCode": {
@@ -9413,7 +9706,9 @@
     "invalidCode": "유효하지 않은 키",
     "copyCode": "코드 복사",
     "copied": "복사됨",
-    "refreshIn": "{{time}}초"
+    "refreshIn": "{{time}}초",
+    "show": "선택한 계정과 인증 코드 표시",
+    "hide": "선택한 계정과 인증 코드 숨기기"
   },
   "relay": {
     "pageTitle": "전용 중계소",
@@ -9611,6 +9906,13 @@
       "inactive": "현재 행사 기간이 아닙니다.",
       "label": "11.11 한정 행사",
       "promotionDescription": "Cockpit 공식 제휴 API 중계 서비스의 11.11 혜택입니다. 신규 및 기존 사용자 모두 행사 기간 충전 시 11.11%를 추가로 받습니다. Claude, ChatGPT, Gemini 등 주요 모델을 지원합니다."
+    },
+    "route": {
+      "label": "API 경로",
+      "global": "글로벌 (권장)",
+      "mainland": "중국 본토 최적화",
+      "limit": "이미지 및 동영상 생성 미지원",
+      "custom": "사용자 지정"
     }
   },
   "grok": {
@@ -9780,7 +10082,9 @@
       "openVerification": "인증 창 열기",
       "openingVerification": "여는 중...",
       "verificationWindowOpened": "Claude 인증 창을 열었습니다. 인증 후 사용량을 다시 새로고침하세요.",
-      "verificationWindowFailed": "Claude 인증 창 열기 실패: {{error}}"
+      "verificationWindowFailed": "Claude 인증 창 열기 실패: {{error}}",
+      "sessionInvalid": "로그인 만료됨",
+      "sessionInvalidHint": "로그인이 더 이상 유효하지 않아 표시된 할당량은 이전 정보입니다. 다시 로그인하세요. 로그인할 수 없다면 계정이 비활성화되었을 수 있습니다."
     },
     "addTabs": {
       "desktop": "데스크",
@@ -9988,6 +10292,23 @@
     "errors": {
       "profileMissing": "Claude 프로필 폴더를 찾을 수 없습니다. Claude를 한 번 연 후 다시 시도하세요.",
       "cookieSnapshotTooLarge": "쿠키 데이터베이스가 너무 커서 안전하게 읽을 수 없습니다."
+    },
+    "loginIp": {
+      "check": "출구 IP 확인",
+      "recheck": "다시 확인",
+      "scope": "클릭할 때만 claude.ai(Cloudflare)에 요청하며 계정 정보, 쿠키, 인증 정보는 전송하지 않습니다. 로그인할 때의 출구 IP는 이번 결과와 다를 수 있습니다.",
+      "failed": "출구 IP를 확인할 수 없습니다. 다시 시도하거나 바로 로그인하세요."
+    },
+    "subscription": {
+      "label": "구독",
+      "active": "활성",
+      "ending": "{{date}} 종료 예정",
+      "ended": "종료됨",
+      "paused": "일시 중지됨",
+      "paymentFailed": "결제 실패",
+      "renews": "{{date}} 갱신",
+      "until": "{{date}}까지",
+      "accessUntil": "{{date}}까지 이용 가능"
     }
   },
   "openrouter": {
@@ -10314,8 +10635,11 @@
       "file_input": "파일 입력",
       "audio_input": "오디오 입력",
       "video_input": "동영상 입력",
-      "compact": "문맥 압축"
-    }
+      "compact": "문맥 압축",
+      "code_mode_only": "검색 및 코드 모드",
+      "responses_tool_search": "Responses · 도구 검색"
+    },
+    "chatWebSearch": "게이트웨이가 독립 검색을 지원하면 config.toml의 [features] 아래에 standalone_web_search = true를 설정하세요. 웹 검색을 끄려면 최상위에 web_search = \"disabled\"를 설정하세요."
   },
   "multiAgent": {
     "title": "하위 에이전트 호환성",
@@ -10390,7 +10714,11 @@
       "7d": "최근 7일",
       "30d": "최근 30일",
       "month": "이번 달",
-      "all": "전체 기간"
+      "all": "전체 기간",
+      "custom": "사용자 지정 기간",
+      "customInterval": "날짜 범위",
+      "customFrom": "시작 날짜",
+      "customTo": "종료 날짜"
     },
     "granularity": {
       "label": "집계 단위",
@@ -10410,7 +10738,9 @@
       "workspaceLabel": "작업 공간",
       "allModels": "모든 모델",
       "allWorkspaces": "모든 작업 공간",
-      "searchPlaceholder": "제목, 세션 ID, 작업 공간, 모델 검색…"
+      "searchPlaceholder": "제목, 세션 ID, 작업 공간, 모델 검색…",
+      "accountLabel": "계정",
+      "allAccounts": "전체 계정"
     },
     "dataDir": {
       "label": "데이터 폴더:",
@@ -10419,7 +10749,9 @@
       "reset": "기본값 복원",
       "instanceDirs": "보조 인스턴스 데이터 폴더 {{count}}개 포함",
       "instanceDirs_one": "보조 인스턴스 데이터 폴더 {{count}}개 포함",
-      "instanceDirs_other": "보조 인스턴스 데이터 폴더 {{count}}개 포함"
+      "instanceDirs_other": "보조 인스턴스 데이터 폴더 {{count}}개 포함",
+      "keepDeleted": "삭제 후 사용량 유지",
+      "clearDeleted": "저장을 중지하고 삭제된 대화의 사용량을 지울까요?"
     },
     "actions": {
       "refresh": "새로고침",
@@ -10595,6 +10927,45 @@
         "weeklyRemaining": "주간 잔여",
         "resetAt": "주간 초기화",
         "windowDrop": "구간 감소"
+      },
+      "smart": {
+        "subtitle": "{{range}} 동안의 할당량 차감 내역과 로컬 사용량을 바탕으로 Pro 또는 Ultra 계정 하나의 주간 할당량에 해당하는 API 비용과 Gemini 4 Neon 토큰 수를 추정합니다.",
+        "tierCardTitle": "{{tier}} 주간 할당량 환산",
+        "accountCountShort": "{{count}}개 계정",
+        "carpoolBadge": "공유 풀",
+        "carpoolTag": "가족 / 공유 풀",
+        "carpoolShort": "공유",
+        "carpoolTooltip": "공유 사용 패턴이 감지되었습니다(약 {{pct}}% 차감이 로컬 유휴 시간에 발생). 단독 고부하 구간으로 100% 용량을 보정합니다.",
+        "weeklyApiValue": "100% 주간 API 환산 가치",
+        "h5PoolInline": "5h 풀 {{usd}} · 5h/주 {{ratio}}×",
+        "pendingSample": "할당량 표본 수집 중…",
+        "neonWeeklyTokens": "Gemini 4 Neon 환산 토큰 (100% 주간)",
+        "neonH5Inline": "5h {{h5}} · 가중 {{rate}}/1M",
+        "neonRateOnly": "가중 단가 {{rate}}/1M",
+        "cacheBasis": "{{range}} · 캐시 적중률 {{pct}}%",
+        "remainingNeon": "예상 잔여: {{tokens}} Neon",
+        "carpoolSectionTitle": "Ultra 공유 풀 · 이 기기 사용량",
+        "carpoolSectionHint": "현재 주기에서 공유 풀 전체 소모량과 이 기기의 사용 비중을 분리해 표시합니다",
+        "viewAccountUsage": "사용량 보기",
+        "localWeeklyUsed": "이 기기 사용 (주간)",
+        "localH5Used": "이 기기 사용 (5시간)",
+        "poolTotalUsed": "풀 전체 {{pct}}",
+        "weeklyResetLabel": "주간 초기화: {{time}}",
+        "h5ResetLabel": "5h 초기화: {{time}}",
+        "local7dSummary": "이 기기 최근 7일: {{usd}} ({{tokens}})",
+        "modelTableTitle": "{{tier}} 모델별 환산 토큰 용량",
+        "showNeonOnly": "Neon만 보기",
+        "showAllModels": "전체 모델",
+        "accountsTitle": "계정별 할당량 및 이 기기 사용 내역",
+        "accountsHint": "총 {{total}}개 계정 · 우측 버튼으로 해당 계정 세션 사용량 필터링",
+        "colLocalQuota": "이 기기 사용 (주 / 5h)",
+        "colLocal7d": "이 기기 (7일)",
+        "colLocalWindow": "이 기기 (선택 기간)",
+        "range14d": "최근 14일",
+        "customStart": "시작 시간",
+        "customEnd": "종료 시간",
+        "local7dTitle": "{{turns}}턴 · {{tokens}}",
+        "inspectBtn": "사용량"
       }
     },
     "forecast": {
@@ -10979,6 +11350,34 @@
       "invalidUrl": "프록시 주소가 올바르지 않습니다. http, https, socks5, socks5h만 지원하며 호스트와 포트가 필요합니다.",
       "restartHint": "최초 연결, 연결 해제 또는 계정 전환 후 Antigravity를 다시 시작하세요. 프록시 실패 시 직접 연결로 전환하지 않습니다.",
       "hostHint": "Cockpit을 계속 실행하세요. Cockpit 재시작 후 프록시 진입점을 복원하려면 Cockpit에서 클라이언트를 다시 실행하세요."
+    },
+    "apiService": {
+      "entry": "API 서비스",
+      "title": "Antigravity API 서비스",
+      "description": "공유 네이티브 게이트웨이를 별도의 키로 사용합니다. 키는 이 컴퓨터의 Antigravity ACP 모델에만 사용할 수 있습니다. OpenAI Responses를 지원하는 클라이언트를 사용하세요.",
+      "gatewayRequired": "먼저 공유 네이티브 API 서비스를 시작하세요. 이 창에서는 게이트웨이를 시작하거나 설정을 변경하지 않습니다.",
+      "localhostRequired": "공유 게이트웨이가 LAN 접근을 허용하는 동안에는 이 키를 사용할 수 없습니다.",
+      "noModels": "사용할 수 있는 Antigravity 모델이 없습니다. 공유 게이트웨이에 Antigravity ACP 계정을 추가하고 모델 목록을 새로 고치세요.",
+      "exampleModel": "모델 예시:",
+      "copyUrl": "기본 URL 복사",
+      "copyKey": "Antigravity 키 복사",
+      "copied": "복사했습니다.",
+      "copyFailed": "클립보드에 복사하지 못했습니다.",
+      "failed": "Antigravity API 서비스 설정을 읽거나 변경하지 못했습니다.",
+      "openGateway": "공유 게이트웨이 열기",
+      "retry": "다시 시도",
+      "create": "Antigravity 키 만들기",
+      "revoke": "키 폐기",
+      "confirmRevoke": "폐기 확인",
+      "revokeNotice": "이 키를 사용하는 새 요청은 거부됩니다. 다른 게이트웨이 키는 변경되지 않습니다."
+    },
+    "powertoolsSync": {
+      "title": "agy-powertools와 계정 자동 양방향 동기화",
+      "description": "사용 설정하면 Antigravity 데스크톱 계정 전환 및 백그라운드 확인 시 Cockpit Tools와 agy-powertools 간의 사용 가능한 계정과 현재 로그인 상태를 양방향 동기화합니다.",
+      "syncNow": "지금 동기화",
+      "pendingSwitch": "Powertools가 계정 전환 중이므로 이번 동기화를 건너뛰었습니다.",
+      "syncedSummary": "동기화 완료: Cockpit으로 {{imported}}개 가져오기/업데이트, Powertools로 {{exported}}개 동기화됨.",
+      "syncFailed": "동기화 실패: {{error}}"
     }
   },
   "usageEditorial": {
@@ -11212,7 +11611,8 @@
       "onlineHint": "검색어는 skills.sh로 전송됩니다. 공개 저장소를 탐색하거나 가져올 때 GitHub에 접속합니다.",
       "pauseNote": "비활성화하면 Cockpit이 로컬에 사본을 저장하고 클라이언트에서 항목을 제거합니다. 활성화하면 복원합니다.",
       "libraryNote": "설정과 자격 증명은 로컬에 저장됩니다. 선택한 플랫폼에서 기존 설정을 유지하며 추가하거나 활성화합니다.",
-      "syncNote": "동기화하면 명령, 인수, 환경 변수와 헤더의 자격 증명이 기록됩니다. 클라이언트를 다시 시작해야 할 수 있습니다."
+      "syncNote": "동기화하면 명령, 인수, 환경 변수와 헤더의 자격 증명이 기록됩니다. 클라이언트를 다시 시작해야 할 수 있습니다.",
+      "diffFilter": "차이"
     }
   },
   "accountGuide": {
@@ -11266,5 +11666,89 @@
     "currentHint": "현재 사용 중이므로 전환할 필요가 없습니다.",
     "hidden": "계정이 보이지 않으면 검색, 필터 및 그룹을 확인하거나 목록을 새로 고치세요.",
     "disabled": "버튼 도움말과 계정 상태에서 사용 가능 여부를 확인하세요."
+  },
+  "codexRepair": {
+    "transport": "WebSocket 전송",
+    "hint": "답변 전에 1/5부터 5/5까지 재연결이 반복되면 끄고 HTTP 스트리밍을 시도하세요.",
+    "target": "적용 대상 {{name}}",
+    "title": "기본 설정 복원",
+    "description": "로그인과 대화 기록을 유지하며 config.toml을 초기화합니다. 최신 로컬 백업만 유지합니다.",
+    "backup": "최근 초기화 {{time}}",
+    "undo": "초기화 취소",
+    "reset": "초기화",
+    "enable": "WebSocket 켜기",
+    "disable": "WebSocket 끄기",
+    "resetConfirm": "MCP와 모델 등 사용자 설정을 삭제하고 시작 시 연결된 서비스 설정을 다시 만듭니다. 작업을 저장하세요.",
+    "undoConfirm": "최근 백업으로 config.toml을 덮어쓰면 초기화 이후 변경 사항이 사라집니다.",
+    "enableConfirm": "WebSocket을 허용하고 공식 연결을 기본 설정으로 되돌립니다. 작업을 저장하세요.",
+    "disableConfirm": "공식 계정은 별도 HTTPS 설정을 사용하므로 이전 대화가 보이지 않을 수 있습니다. 작업을 저장하세요.",
+    "restart": "적용 후 재시작",
+    "prepare": "적용 후 CLI 준비",
+    "saved": "설정을 적용했습니다.",
+    "changed": "설정이 변경되었습니다. 확인 후 다시 시도하세요.",
+    "conflict": "HTTP 공급자 이름이 이미 사용 중입니다.",
+    "invalid": "연결 설정을 확인할 수 없습니다. config.toml을 확인하거나 초기화하세요."
+  },
+  "remoteEnv": {
+    "localLabel": "로컬 환경",
+    "localShort": "로컬",
+    "localSub": "로컬 데스크톱 및 CLI 계정 관리",
+    "currentRemotePrefix": "원격 SSH",
+    "switchTooltip": "실행 환경 전환 (로컬 / 원격 SSH 서버)",
+    "environmentMenuTitle": "관리 환경 전환",
+    "manageServers": "SSH 서버 관리...",
+    "manageShort": "호스트 관리",
+    "returnToLocal": "로컬로 돌아가기",
+    "bannerTitle": "원격 SSH 환경",
+    "unmanagedDetected": "미관리 원격 계정 감지됨: {{label}}",
+    "remoteActiveLabel": "원격 활성 계정: {{label}}",
+    "filterAll": "전체 계정",
+    "filterBound": "이 호스트에 바인딩됨",
+    "importing": "가져오는 중...",
+    "importRemoteAccount": "공유 풀로 가져오기",
+    "importedSuccess": "원격 계정을 가져왔습니다: {{label}}",
+    "probing": "탐색 중...",
+    "probeNow": "원격 탐색",
+    "usedByLocal": "현재 로컬에서 사용 중",
+    "usedByRemote": "현재 SSH 호스트 {{name}}에서 사용 중",
+    "unbindHostTooltip": "이 SSH 호스트 바인딩 해제",
+    "bindHostTooltip": "빠른 필터링을 위해 이 SSH 호스트에 바인딩",
+    "boundBadge": "바인딩됨",
+    "bindAction": "호스트 바인딩",
+    "switchSuccess": "원격 {{env}}을(를) {{label}}(으)로 전환했습니다",
+    "switchRemoteAction": "원격 SSH 계정 전환",
+    "modalTitle": "원격 SSH 서버 관리",
+    "modalSubtitle": "로컬 상태에 영향을 주지 않고 Codex, Claude Code, Antigravity 원격 계정을 독립적으로 전환합니다.",
+    "savedServers": "구성된 SSH 서버",
+    "newServer": "새로 만들기",
+    "emptyList": "구성된 SSH 서버가 없습니다. 직접 입력하거나 ~/.ssh/config에서 가져오세요.",
+    "currentlyActive": "활성",
+    "enterEnv": "환경 진입",
+    "testing": "테스트 중...",
+    "testConn": "연결 테스트",
+    "connectionOk": "연결 성공",
+    "saved": "SSH 서버 설정이 저장되었습니다",
+    "deleted": "SSH 서버가 삭제되었습니다",
+    "noSshConfigHosts": "~/.ssh/config에서 사용 가능한 Host 항목을 찾지 못했습니다",
+    "editServer": "SSH 서버 편집",
+    "addServer": "SSH 서버 추가",
+    "scanSshConfig": "~/.ssh/config 스캔",
+    "fieldName": "표시 이름",
+    "fieldMode": "연결 모드",
+    "modeSshConfig": "~/.ssh/config Host 사용 (권장, ProxyJump 지원)",
+    "modeDirect": "직접 연결 (Host / Port / User + Agent 또는 개인 키)",
+    "fieldHostAlias": "SSH Config Host 별칭",
+    "fieldConfigFile": "사용자 지정 SSH Config 경로 (선택)",
+    "fieldHost": "호스트",
+    "fieldPort": "포트",
+    "fieldUsername": "사용자 이름",
+    "fieldAuth": "인증 방식",
+    "authAgent": "SSH Agent / 기본 키",
+    "authPrivateKey": "개인 키 파일",
+    "fieldKeyPath": "개인 키 경로",
+    "fieldCodexHome": "원격 Codex 디렉터리",
+    "fieldClaudeHome": "원격 Claude Code 디렉터리",
+    "fieldAntigravityHome": "원격 Antigravity 디렉터리",
+    "targetChanged": "대상 환경이 변경되었습니다. 현재 환경에서 계정을 다시 선택하세요."
   }
 }

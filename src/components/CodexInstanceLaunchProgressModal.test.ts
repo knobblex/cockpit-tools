@@ -367,6 +367,18 @@ test('default switch keeps a routing draft across native progress, then drops it
   assert.equal(h.state().modelRouting, undefined);
 });
 
+test('session maintenance warnings never make profile writes skippable on a later launch error', () => {
+  const h = harness();
+  const skip = ts.transpileModule('(' + skipCandidate + ')', { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const candidate = () => vm.runInNewContext(skip, { CODEX_API_SERVICE_BIND_ID, state: h.state() });
+  h.send({ type: 'start' });
+  h.send({ step: 'writeProfile', stepStatus: 'warning', details: { sessionMaintenanceDeferred: true } });
+  assert.equal(candidate(), undefined);
+  h.send({ step: 'startClient', stepStatus: 'running' });
+  h.send({ type: 'error', error: 'client failed' });
+  assert.equal(candidate(), 'startClient');
+});
+
 test('a pending target cannot skip its credential write and launch the previous account', () => {
   assert.ok(skipCandidate);
   const compiledSkip = ts.transpileModule('(' + skipCandidate + ')', { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -402,4 +414,30 @@ test('resume selector labels the default instance even when the stored name is e
   assert.deepEqual(JSON.parse(JSON.stringify(result)), [
     { value: '__default__', label: 'instances.defaultName' }, { value: 'other', label: 'Office' },
   ]);
+});
+
+test('new turns confirm only unresolved rows of the current launch without claiming who started them', () => {
+  const h = harness();
+  h.send({ type: 'start' });
+  const rows = [{ threadId: 'A', status: 'started' }, { threadId: 'B', status: 'uncertain' },
+    { threadId: 'C', status: 'submitted' }];
+  h.send({ step: 'startClient', stepStatus: 'warning', details: {
+    desktopResumeStatus: 'batch', desktopResumeBatch: 'current', desktopResumeResults: rows,
+  } });
+  h.send({ type: 'complete' });
+  const observe = (desktopResumeBatch: string, observed: string[]) =>
+    h.send({ type: 'resumeObserved', details: { desktopResumeBatch, observed } });
+  const step = () => h.state().steps.find((item: any) => item.id === 'startClient');
+  observe('old', ['A', 'B']);
+  assert.equal(step().details.desktopResumeResults[1].status, 'uncertain');
+  observe('current', ['A', 'B']);
+  assert.equal(step().details.desktopResumeResults[0].status, 'started');
+  assert.equal(step().details.desktopResumeResults[1].status, 'observed');
+  assert.equal(step().status, 'warning');
+  observe('current', ['C']);
+  assert.equal(step().status, 'completed');
+  assert.equal(h.state().status, 'completed');
+  h.dismiss();
+  observe('current', ['B']);
+  assert.equal(h.state(), null);
 });

@@ -414,7 +414,8 @@ async fn dispatch_inner(
     };
     let (document, turn) = state
         .workbuddy_delegate
-        .respond_for_delivery(owner.clone(), config, &input.body, state.stop.clone(), compact, progress)
+        .respond_for_delivery(owner.clone(), config, &input.body, state.stop.clone(), compact, progress,
+            &mut |usage| input.tracker.capture_usage(&Some(usage)))
         .await.map_err(|mut error| {
             if let Some(platform) = super::acp_runtime::issue(error.code) {
                 if let Some(progress) = progress {
@@ -480,14 +481,9 @@ async fn dispatch_inner(
         .record_response_model(&selection.route, &completed);
     // Cached retries retain the public document's real usage, but must not
     // debit that same upstream work a second time in the gateway ledger.
-    let usage = if state
-        .workbuddy_delegate
-        .claim_accounting(&owner_scope(input, local), response_id)?
-    {
-        turn_usage
-    } else {
-        None
-    };
+    let usage = state.workbuddy_delegate
+        .claim_accounting(&owner_scope(input, local), response_id, turn_usage)?;
+    input.tracker.capture_usage(&usage);
     let stream = input
         .body
         .get("stream")

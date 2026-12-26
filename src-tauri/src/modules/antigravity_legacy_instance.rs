@@ -31,7 +31,7 @@ pub enum AntigravityDesktopAuthMode {
     SystemCredential,
 }
 
-fn instances_path() -> Result<PathBuf, String> {
+pub(super) fn instances_path() -> Result<PathBuf, String> {
     let data_dir = modules::account::get_data_dir()?;
     Ok(data_dir.join(INSTANCES_FILE))
 }
@@ -81,6 +81,25 @@ pub fn update_default_settings(
     let updated = settings.clone();
     save_instance_store(&store)?;
     Ok(updated)
+}
+
+/// Update `default_settings.bind_account_id` only if follow-local is still disabled
+/// and another account is currently bound (checked atomically under `INSTANCE_STORE_LOCK`).
+pub(crate) fn update_default_bind_if_other(account_id: &str) -> Result<bool, String> {
+    let _lock = INSTANCE_STORE_LOCK.lock().map_err(|_| "无法获取实例锁")?;
+    let mut store = load_instance_store()?;
+    let settings = &mut store.default_settings;
+    if settings.follow_local_account
+        || !settings
+            .bind_account_id
+            .as_deref()
+            .is_some_and(|bound| bound != account_id)
+    {
+        return Ok(false);
+    }
+    settings.bind_account_id = Some(account_id.to_string());
+    save_instance_store(&store)?;
+    Ok(true)
 }
 
 pub fn get_default_user_data_dir() -> Result<PathBuf, String> {
@@ -166,7 +185,7 @@ fn compare_versions(left: &str, right: &str) -> Option<std::cmp::Ordering> {
     Some(std::cmp::Ordering::Equal)
 }
 
-pub fn resolve_auth_mode() -> AntigravityDesktopAuthMode {
+pub(super) fn detected_auth_mode() -> Option<AntigravityDesktopAuthMode> {
     let info = crate::commands::system::resolve_antigravity_installed_version_info_for_target(
         Some("antigravity"),
     )
@@ -175,13 +194,16 @@ pub fn resolve_auth_mode() -> AntigravityDesktopAuthMode {
             "antigravity",
         ))
     });
-    let Some(info) = info else {
+    info.map(|info| auth_mode_for_version(Some(&info.version)))
+}
+
+pub fn resolve_auth_mode() -> AntigravityDesktopAuthMode {
+    detected_auth_mode().unwrap_or_else(|| {
         modules::logger::log_warn(
             "[Antigravity Legacy Instance] 无法确认 Antigravity 安装版本，默认采用系统凭据认证模式",
         );
-        return AntigravityDesktopAuthMode::SystemCredential;
-    };
-    auth_mode_for_version(Some(&info.version))
+        AntigravityDesktopAuthMode::SystemCredential
+    })
 }
 
 #[cfg(target_os = "windows")]
@@ -199,6 +221,7 @@ fn auth_mode_for_version(version: Option<&str>) -> AntigravityDesktopAuthMode {
 
 pub fn inject_account_to_profile(profile_dir: &Path, account_id: &str) -> Result<(), String> {
     let account = modules::load_account(account_id)?;
+    account.require_saved_login()?;
     match resolve_auth_mode() {
         AntigravityDesktopAuthMode::SystemCredential => {
             modules::antigravity_credential::write_antigravity_system_credential(&account)

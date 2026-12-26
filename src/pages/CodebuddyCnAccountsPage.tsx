@@ -61,7 +61,7 @@ const codebuddyCnPlatformConfig: CodebuddySuiteAccountsPlatformConfig<CodebuddyA
     permissionKey: 'codebuddyCn.flowNotice.permission',
     permissionDefault: '权限范围：读取 CodeBuddy CN 认证数据库 (state.vscdb)，调用系统凭据能力（macOS Keychain / Windows DPAPI / Linux Secret Service）进行解密/回写。',
     networkKey: 'codebuddyCn.flowNotice.network',
-    networkDefault: '网络范围：OAuth 授权登录与 Token 刷新需联网请求 codebuddy.cn 与 copilot.tencent.com；资源包配额刷新需调用计费 API。不上传本地密钥或凭证。',
+    networkDefault: '',
   },
   noAccountsKey: 'codebuddyCn.noAccounts',
   noAccountsDefault: '暂无 CodeBuddy CN 账号',
@@ -116,6 +116,7 @@ const codebuddyCnPlatformConfig: CodebuddySuiteAccountsPlatformConfig<CodebuddyA
 export function CodebuddyCnAccountsPage() {
   const [activeTab, setActiveTab] = useState<PlatformOverviewTab>('overview');
   const [probeAccountId, setProbeAccountId] = useState<string | null>(null);
+  const [probeOpen, setProbeOpen] = useState(false);
   const [probeVersion, setProbeVersion] = useState(0);
   const [launchAccountId, setLaunchAccountId] = useState<string | null>(null);
   // 注入结果用内联提示（与页面其他 role="status" 提示同一视觉语言），不用全局浮层。
@@ -251,11 +252,12 @@ export function CodebuddyCnAccountsPage() {
           <CodebuddyQuotaCreditsSummary groups={groups} />
         ) : null;
       },
+      onBatchProbe: () => { setProbeAccountId(null); setProbeOpen(true); },
       renderCardActionExtra: (account) => (
         <button
           type="button"
           className="card-action-btn"
-          onClick={() => setProbeAccountId(account.id)}
+          onClick={() => { setProbeOpen(false); setProbeAccountId(account.id); }}
           title={page.t('workbuddy.modelProbe.title')}
           aria-label={page.t('workbuddy.modelProbe.title')}
           aria-haspopup="dialog"
@@ -303,14 +305,16 @@ export function CodebuddyCnAccountsPage() {
           onLaunchAccount={(account) => setLaunchAccountId(account.id)}
           onRefreshAccounts={() => { store.fetchAccounts(); }}
         />
+
       )}
-      {probeAccountId && (
+      {(probeOpen || probeAccountId) && (
         <WorkbuddyModelProbeModal
           platform="codebuddy_cn"
           accounts={store.accounts}
           currentAccountId={store.currentAccountId}
+          selectedAccountIds={Array.from(page.selected)}
           lockedAccountId={probeAccountId}
-          onClose={() => setProbeAccountId(null)}
+          onClose={() => { setProbeOpen(false); setProbeAccountId(null); }}
         />
       )}
       {launchAccount && launchPlan && (

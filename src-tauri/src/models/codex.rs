@@ -232,6 +232,9 @@ pub struct CodexAccount {
     pub api_wire_api: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub api_auth_scheme: Option<String>,
+    /// Explicit client tool contract for this Responses credential. Absence uses discovery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_responses_tools: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub api_supports_websockets: bool,
     #[serde(default)]
@@ -298,6 +301,9 @@ pub struct CodexAccount {
     pub account_structure: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account_note: Option<String>,
+    /// Per-account remaining percentages [short window, weekly]. Missing means use the global policy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_switch_thresholds: Option<[u8; 2]>,
     /// 账号级出口代理。留空时继续使用全局/API 服务代理。
     #[serde(
         default,
@@ -494,6 +500,22 @@ pub struct CodexResetCredit {
     pub raw_status: Option<String>,
 }
 
+impl CodexResetCredit {
+    /// The sorter caches expiry separately so a card can expire between two
+    /// selections. Manual redemption uses the independent selection policy.
+    pub(crate) fn has_available_status(&self) -> bool {
+        let status = self
+            .status
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .or_else(|| self.raw_status.as_deref().map(str::trim))
+            .unwrap_or_default();
+        self.redeemed_at.is_none()
+            && (status.is_empty() || status.eq_ignore_ascii_case("available"))
+    }
+}
+
 /// Codex 配额错误信息
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CodexQuotaErrorInfo {
@@ -536,6 +558,12 @@ pub struct CodexAuthFile {
 /// auth.json 中的 tokens 字段
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CodexAuthTokens {
+    // Keep optional login metadata through the typed keyring round trip.
+    // Validate on projection so an unfamiliar shape cannot break login reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth_provenance: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_owner_id: Option<serde_json::Value>,
     pub id_token: String,
     pub access_token: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -700,6 +728,7 @@ impl CodexAccount {
             api_sync_model_catalog_to_codex: false,
             api_wire_api: None,
             api_auth_scheme: None,
+            api_responses_tools: None,
             api_supports_websockets: false,
             api_supports_vision: false,
             api_model_vision_support: HashMap::new(),
@@ -727,6 +756,7 @@ impl CodexAccount {
             account_name: None,
             account_structure: None,
             account_note: None,
+            auto_switch_thresholds: None,
             egress_proxy_url: None,
             egress_proxy_disabled: false,
             egress_proxy_client_defaults: false,

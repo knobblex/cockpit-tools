@@ -109,6 +109,7 @@ impl ContextGauge {
 
 #[derive(Default)]
 pub(super) struct TurnUsage {
+    pub keyed: Value,
     messages: HashMap<String, Value>,
     last_message: Option<String>,
     request_credits: HashMap<String, f64>,
@@ -181,6 +182,27 @@ fn tokens(value: &Value) -> Option<Value> {
     (input.is_some() || output.is_some() || total.is_some()).then_some(result)
 }
 
+pub(super) fn add_counters(usage: &mut Value, message: &Value) {
+    for key in ["input_tokens", "output_tokens", "total_tokens"] {
+        if let Some(n) = message[key].as_u64() {
+            usage[key] =
+                json!(usage[key].as_u64().unwrap_or_default().saturating_add(n));
+        }
+    }
+    for (group, key) in [
+        ("input_tokens_details", "cached_tokens"),
+        ("input_tokens_details", "cache_write_tokens"),
+        ("output_tokens_details", "reasoning_tokens"),
+    ] {
+        if let Some(n) = message[group][key].as_u64() {
+            usage[group][key] = json!(usage[group][key]
+                .as_u64()
+                .unwrap_or_default()
+                .saturating_add(n));
+        }
+    }
+}
+
 impl TurnUsage {
     pub fn observe(&mut self, update: &Value) {
         let meta = &update["_meta"];
@@ -193,6 +215,14 @@ impl TurnUsage {
             .unwrap_or(request);
         let usage = meta.get("usage").unwrap_or(&update["usage"]);
         if let Some(value) = tokens(usage) {
+            // Only keyed observations can be updated without counting a
+            // repeated or corrected message snapshot as another model step.
+            if !id.is_empty() {
+                if let Some(old) = self.messages.get(id) {
+                    super::acp_handoff_usage::subtract(&mut self.keyed, old);
+                }
+                add_counters(&mut self.keyed, &value);
+            }
             self.last_message = Some(id.to_owned());
             self.messages.insert(id.to_owned(), value);
         }
@@ -223,30 +253,29 @@ impl TurnUsage {
         }
     }
 
+    /// Only observed counters belong to an interrupted request. A gauge by
+    /// itself tells us nothing about new work, even if the context grew.
+    pub fn interrupted(&mut self, previous: Option<Value>, result: &Value) -> Option<Value> {
+        let mut measured = json!({});
+        for sample in [previous, self.finish(result)].into_iter().flatten() {
+            add_counters(&mut measured, &sample);
+            if let Some(credits) = sample["acp"]["credits"].as_f64().filter(|n| *n >= 0.0) {
+                let total = measured["acp"]["credits"].as_f64().unwrap_or_default() + credits;
+                if total.is_finite() {
+                    measured["acp"]["credits"] = json!(total);
+                }
+            }
+        }
+        (measured != json!({})).then_some(measured)
+    }
+
     pub fn finish(&mut self, result: &Value) -> Option<Value> {
         let mut usage = tokens(&result["usage"])
             .or_else(|| tokens(&result["_meta"]["usage"]))
             .unwrap_or_else(|| json!({}));
         if usage.as_object().unwrap().is_empty() {
             for message in self.messages.values() {
-                for key in ["input_tokens", "output_tokens", "total_tokens"] {
-                    if let Some(n) = message[key].as_u64() {
-                        usage[key] =
-                            json!(usage[key].as_u64().unwrap_or_default().saturating_add(n));
-                    }
-                }
-                for (group, key) in [
-                    ("input_tokens_details", "cached_tokens"),
-                    ("input_tokens_details", "cache_write_tokens"),
-                    ("output_tokens_details", "reasoning_tokens"),
-                ] {
-                    if let Some(n) = message[group][key].as_u64() {
-                        usage[group][key] = json!(usage[group][key]
-                            .as_u64()
-                            .unwrap_or_default()
-                            .saturating_add(n));
-                    }
-                }
+                add_counters(&mut usage, message);
             }
         }
         let mut info = json!({});
@@ -366,7 +395,6 @@ pub(super) fn antigravity_sample_needed(usage: &Value) -> Option<u64> {
 /// Read exactly the active conversation's newest generator. Never search
 /// neighboring sessions or use an earlier step if this one hasn't landed.
 fn latest_generator_usage(path: &Path, used: u64) -> Option<Value> {
-    use crate::modules::antigravity_token_usage::protobuf::parse_gen_metadata_slim;
     use rusqlite::{Connection, OpenFlags};
     let connection = Connection::open_with_flags(
         path,
@@ -378,10 +406,11 @@ fn latest_generator_usage(path: &Path, used: u64) -> Option<Value> {
         "SELECT CASE WHEN length(data)<=?1 THEN data END FROM gen_metadata ORDER BY idx DESC LIMIT 1",
         [4 * 1024 * 1024], |row| row.get(0),
     ).ok()?;
-    let step = parse_gen_metadata_slim(&data, true).usage?;
-    if step.total_tokens != used {
-        return None;
-    }
+    generator_usage(&data).filter(|step| step["total_tokens"].as_u64() == Some(used))
+}
+
+pub(super) fn generator_usage(data: &[u8]) -> Option<Value> {
+    let step = crate::modules::antigravity_token_usage::protobuf::parse_gen_metadata_slim(data, true).usage?;
     Some(json!({
         "input_tokens":step.input_tokens.checked_add(step.cache_read_tokens)?.checked_add(step.cache_write_tokens)?,
         "input_tokens_details":{"cached_tokens":step.cache_read_tokens,"cache_write_tokens":step.cache_write_tokens},
@@ -421,6 +450,37 @@ mod live;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn acp_interrupt_preserves_only_measured_work_once() {
+        let mut updates = TurnUsage::default();
+        updates.observe(&json!({"used":7000,"size":10000}));
+        assert!(updates.interrupted(None, &Value::Null).is_none());
+        for (id, input) in [("a", 2), ("a", 7), ("b", 3)] {
+            updates.observe(&json!({"used":8000, "messageId":id,
+                "usage":{"inputTokens":input,"outputTokens":2,"cachedReadTokens":1,
+                         "thoughtTokens":1,"credit":0.25}}));
+        }
+        let previous = json!({"input_tokens":50,"output_tokens":5,"total_tokens":55,
+            "acp":{"credits":1.0,"context_used":4000},"_last_inference":{"total_tokens":55}});
+        assert_eq!(updates.interrupted(Some(previous), &Value::Null), Some(json!({
+            "input_tokens":60,"output_tokens":9,"total_tokens":69,
+            "input_tokens_details":{"cached_tokens":2},
+            "output_tokens_details":{"reasoning_tokens":2},"acp":{"credits":1.5}
+        })));
+        assert!(updates.interrupted(None, &Value::Null).is_none());
+    }
+
+    #[test]
+    fn acp_interrupted_prompt_prefers_final_measurement_to_its_snapshots() {
+        let mut updates = TurnUsage::default();
+        updates.observe(&json!({"usage":{"inputTokens":5,"outputTokens":1}}));
+        let result = json!({"stopReason":"cancelled","usage":{"inputTokens":9,"outputTokens":2}});
+        assert_eq!(updates.interrupted(None, &result),
+            Some(json!({"input_tokens":9,"output_tokens":2,"total_tokens":11})));
+        updates.observe(&json!({"size":8000, "used":1000, "cost":{"currency":"credits","amount":0.5}}));
+        assert_eq!(updates.interrupted(None, &Value::Null), Some(json!({"acp":{"credits":0.5}})));
+    }
+
     #[test]
     fn acp_generation_pairs_the_whole_ledger_and_excludes_tool_waits() {
         let mut clock = GenerationTime::default();

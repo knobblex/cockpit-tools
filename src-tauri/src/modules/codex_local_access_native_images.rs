@@ -1,3 +1,31 @@
+fn native_scoped_image_account_ids(
+    collection: &CodexLocalAccessCollection,
+    key: Option<&CodexLocalAccessApiKey>,
+    profile_scoped: bool,
+) -> Vec<String> {
+    if collection.image_generation_account_ids.is_empty() {
+        return native_scoped_account_ids(collection, key);
+    }
+    if !profile_scoped {
+        if let Some(key) = key.filter(|key| {
+            key.provider_gateway.is_none()
+                && key.workbuddy_delegate.is_none()
+                && !key
+                    .inherit_account_pool
+                    .unwrap_or(key.account_ids.is_empty())
+        }) {
+            let allowed = native_scoped_account_ids(collection, Some(key));
+            return collection
+                .image_generation_account_ids
+                .iter()
+                .filter(|id| allowed.contains(*id))
+                .cloned()
+                .collect();
+        }
+    }
+    collection.image_generation_account_ids.clone()
+}
+
 // The explicit image source pool is independent of text/provider routes, as in
 // the saved host configuration. Credentials and per-account limits are shared.
 async fn native_image_route(
@@ -5,17 +33,20 @@ async fn native_image_route(
     caller: &native_contract::Caller,
     request: native_contract::ImageRouteRequest,
 ) -> Result<native_contract::ImageRoute, native_contract::ServiceError> {
-    let first = native_image_route_once(host, caller, request.clone()).await;
+    let mut cooldown = None;
+    let first = native_image_route_once(host, caller, request.clone(), &mut cooldown).await;
     let Err(error) = &first else {
         return first;
     };
-    let max_wait = Duration::from_millis(host.collection().await?.max_retry_interval_ms);
-    if let Some(wait) = error
-        .retry_after
-        .filter(|wait| !wait.is_zero() && *wait <= max_wait)
-    {
+    let configured = Duration::from_millis(host.collection().await?.max_retry_interval_ms);
+    let max_wait = native_contract::recoverable_route_cooldown_wait_limit(configured);
+    let wait = match cooldown {
+        Some(candidate) => candidate.within(configured, max_wait),
+        None => error.retry_after.filter(|wait| *wait <= configured),
+    };
+    if let Some(wait) = wait.filter(|wait| !wait.is_zero()) {
         tokio::time::sleep(wait).await;
-        return native_image_route_once(host, caller, request).await;
+        return native_image_route_once(host, caller, request, &mut cooldown).await;
     }
     first
 }
@@ -24,8 +55,12 @@ async fn native_image_route_once(
     host: &NativeHostBridge,
     caller: &native_contract::Caller,
     request: native_contract::ImageRouteRequest,
+    cooldown: &mut Option<NativeRetryWait>,
 ) -> Result<native_contract::ImageRoute, native_contract::ServiceError> {
     let collection = host.collection().await?;
+    if is_antigravity_api_key_id(&caller.id) {
+        return Err(native_error(403, "image_generation_disabled", "This API key does not support image generation"));
+    }
     let key = native_caller_key(&collection, caller)?;
     let (_, seat_state) = seat_routing_state(&collection, caller.id == NATIVE_INTERNAL_CALLER)?;
     if let Some(key) = key { check_key_budget(key, now_ms(), true)?; }
@@ -82,11 +117,7 @@ async fn native_image_route_once(
                 "Target account header is reserved for internal callers",
             ));
         }
-        if collection.image_generation_account_ids.is_empty() {
-            native_scoped_account_ids(&collection, key)
-        } else {
-            collection.image_generation_account_ids.clone()
-        }
+        native_scoped_image_account_ids(&collection, key, host.profile_dir.is_some())
     };
     // The conversation catalog only identifies a declared fallback model. It
     // never adds an account to the independently selected image source pool.
@@ -167,21 +198,22 @@ async fn native_image_route_once(
         accounts.retain(|account| {
             let upstream = native_image_source_model(&collection, account, selection)
                 .unwrap_or_else(|| model.clone());
-            let wait = native_cooldown_wait(
+            let (quota, soft) = native_cooldown_waits(
                 &cooldowns,
                 &account.id,
                 &upstream,
                 collection.disable_cooling,
                 Instant::now(),
             );
+            let wait = quota.max(soft);
             if request
                 .preferred_account_id
                 .as_ref()
                 .is_none_or(|id| id == &account.id)
             {
-                if let Some(wait) = wait {
-                    closest_cooldown =
-                        Some(closest_cooldown.map_or(wait, |current: Duration| current.min(wait)));
+                if wait.is_some() {
+                    let candidate = NativeRetryWait::new(quota.unwrap_or_default(), soft.unwrap_or_default());
+                    closest_cooldown = Some(closest_cooldown.map_or(candidate, |current: NativeRetryWait| current.earlier(candidate)));
                 }
             }
             wait.is_none()
@@ -194,12 +226,13 @@ async fn native_image_route_once(
         accounts.retain(|account| &account.id == preferred);
     }
     if accounts.is_empty() {
+        *cooldown = closest_cooldown;
         return Err(native_error(
             404,
             "image_source_unavailable",
             "No selected image source supports this model",
         )
-        .with_retry_after(closest_cooldown));
+        .with_retry_after(closest_cooldown.map(|wait| wait.delay)));
     }
     let (position, account_permit, image_permit) =
         native_acquire_image_source_permits(host, &collection, &accounts).await?;
@@ -510,7 +543,17 @@ fn native_prepare_image_body(
             && !is_free_plan_type(account.plan_type.as_deref())
     };
     if !allowed || native_image_tool_conflict(&body) {
-        native_strip_image_tools(&mut body);
+        let dedicated_image_available = !collection.image_generation_account_ids.is_empty()
+            && collection.image_generation_account_ids.iter().any(|id| {
+                !service_account_paused(collection, id)
+                    && collection.image_generation_account_policies.get(id)
+                        != Some(&CodexLocalAccessImageGenerationPolicy::Disabled)
+            });
+        let account_disabled = collection.image_generation_account_policies.get(&account.id)
+            == Some(&CodexLocalAccessImageGenerationPolicy::Disabled);
+        let strip_functions =
+            disabled || (account_disabled && (dedicated_image || !dedicated_image_available));
+        native_strip_image_tools(&mut body, strip_functions);
     } else if !compact && !dedicated_image && !account.is_api_key_auth() {
         let model = body
             .get("model")
@@ -565,57 +608,63 @@ fn native_contains_image_tool(body: &Value) -> bool {
     })
 }
 
-fn native_image_tool_conflict(body: &Value) -> bool {
-    native_tool_groups(body)
-        .into_iter()
-        .filter_map(|group| group.get("tools").and_then(Value::as_array))
-        .flatten()
-        .any(|tool| {
-            let matches = |value: Option<&str>, expected: &str| {
-                value.is_some_and(|value| value.trim().eq_ignore_ascii_case(expected))
-            };
-            matches(
-                tool.get("name").and_then(Value::as_str),
-                "image_gen.imagegen",
-            ) || matches(
-                tool.pointer("/function/name").and_then(Value::as_str),
-                "image_gen.imagegen",
-            ) || (["name", "namespace"]
-                .iter()
-                .any(|key| matches(tool.get(*key).and_then(Value::as_str), "image_gen"))
-                && tool
-                    .get("tools")
-                    .and_then(Value::as_array)
-                    .is_some_and(|children| {
-                        children.iter().any(|child| {
-                            matches(child.get("name").and_then(Value::as_str), "imagegen")
-                                || matches(
-                                    child.pointer("/function/name").and_then(Value::as_str),
-                                    "imagegen",
-                                )
-                        })
-                    }))
+fn native_image_function(tool: &Value, inherited: bool) -> bool {
+    let namespace = inherited || tool["namespace"].as_str()
+        .is_some_and(|s| s.trim().eq_ignore_ascii_case("image_gen"));
+    [tool.as_str(), tool["name"].as_str(), tool.pointer("/function/name").and_then(Value::as_str)]
+        .into_iter().flatten().any(|name| {
+            name.trim().eq_ignore_ascii_case("image_gen.imagegen")
+                || (namespace && name.trim().eq_ignore_ascii_case("imagegen"))
         })
 }
 
-fn native_strip_image_tools(body: &mut Value) {
+fn native_image_namespace(tool: &Value) -> bool {
+    ["name", "namespace"].iter().any(|key| tool[*key].as_str()
+        .is_some_and(|s| s.trim().eq_ignore_ascii_case("image_gen")))
+}
+
+fn native_image_tool_conflict(body: &Value) -> bool {
+    native_tool_groups(body).into_iter()
+        .filter_map(|group| group["tools"].as_array()).flatten()
+        .any(|tool| native_image_function(tool, false)
+            || (native_image_namespace(tool) && tool["tools"].as_array()
+                .is_some_and(|children| children.iter().any(|child| native_image_function(child, true)))))
+}
+
+// When hosted generation conflicts with a client function, keep the client
+// function unless generation itself is disabled for the selected route.
+fn native_keep_non_image_tool(tool: &mut Value, disabled: bool) -> bool {
+    if tool["type"] == "image_generation"
+        || (disabled && tool["type"] == "tool" && tool["name"] == "image_generation")
+    {
+        return false;
+    }
+    if disabled && native_image_namespace(tool) {
+        if let Some(children) = tool.get_mut("tools").and_then(Value::as_array_mut) {
+            children.retain(|child| !native_image_function(child, true));
+            return !children.is_empty();
+        }
+    }
+    !disabled || !native_image_function(tool, false)
+}
+
+fn native_strip_image_tools(body: &mut Value, disabled: bool) {
     let Some(object) = body.as_object_mut() else {
         return;
     };
     if let Some(tools) = object.get_mut("tools").and_then(Value::as_array_mut) {
-        tools.retain(|tool| tool.get("type").and_then(Value::as_str) != Some("image_generation"));
+        tools.retain_mut(|tool| native_keep_non_image_tool(tool, disabled));
     }
     let mut drop_choice = false;
     if let Some(choice) = object.get_mut("tool_choice") {
-        drop_choice = choice.as_str() == Some("image_generation")
+        drop_choice = (disabled && native_image_function(choice, false))
+            || choice.as_str() == Some("image_generation")
             || choice.get("type").and_then(Value::as_str) == Some("image_generation")
             || (choice.get("type").and_then(Value::as_str) == Some("tool")
                 && choice.get("name").and_then(Value::as_str) == Some("image_generation"));
         if choice.get("type").and_then(Value::as_str) == Some("allowed_tools") {
             if let Some(tools) = choice.get_mut("tools").and_then(Value::as_array_mut) {
-                tools.retain(|tool| {
-                    tool.get("type").and_then(Value::as_str) != Some("image_generation")
-                });
+                tools.retain_mut(|tool| native_keep_non_image_tool(tool, disabled));
                 drop_choice |= tools.is_empty();
             }
         }
@@ -628,7 +677,7 @@ fn native_strip_image_tools(body: &mut Value) {
             .iter_mut()
             .filter(|item| item.get("type").and_then(Value::as_str) == Some("additional_tools"))
         {
-            native_strip_image_tools(item);
+            native_strip_image_tools(item, disabled);
         }
         input.retain(|item| {
             item.get("type").and_then(Value::as_str) != Some("additional_tools")
@@ -639,7 +688,7 @@ fn native_strip_image_tools(body: &mut Value) {
         });
     }
     if let Some(response) = object.get_mut("response") {
-        native_strip_image_tools(response);
+        native_strip_image_tools(response, disabled);
     }
     if body.get("tool_choice").and_then(Value::as_str) == Some("required")
         && !native_tool_groups(body).into_iter().any(|group| {
@@ -720,4 +769,25 @@ fn native_image_selection_model<'a>(
         "gpt-image-2" | "gpt-image-2.5" => collection.image_generation_model.trim(),
         _ => requested,
     }
+}
+
+#[cfg(test)]
+#[test]
+fn regression_image_choice_and_nested_declarations() {
+    let original = json!({"response":{
+        "tools":[{"type":"function","function":{"name":"image_gen.imagegen"}},
+            {"type":"function","name":"imagegen","namespace":"other"},
+            {"type":"image_generation"}],
+        "tool_choice":{"type":"allowed_tools","tools":[
+            {"name":"image_gen.imagegen"},{"name":"inspect"}]}
+    }});
+    let mut enabled = original.clone();
+    native_strip_image_tools(&mut enabled, false);
+    assert_eq!(enabled["response"]["tools"].as_array().unwrap().len(), 2);
+    assert!(native_image_tool_conflict(&enabled));
+    let mut disabled = original;
+    native_strip_image_tools(&mut disabled, true);
+    assert!(!native_image_tool_conflict(&disabled));
+    assert_eq!(disabled["response"]["tools"][0]["namespace"], "other");
+    assert_eq!(disabled["response"]["tool_choice"]["tools"], json!([{"name":"inspect"}]));
 }

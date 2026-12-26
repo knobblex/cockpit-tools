@@ -36,6 +36,11 @@ import {
 
 
 import { useCodexTopLayoutPreference } from "../hooks/useCodexTopLayoutPreference";
+import { useCodexPelicanStore } from "../stores/useCodexPelicanStore";
+import {
+  LOCAL_ENVIRONMENT_ID,
+  useRemoteEnvironmentStore,
+} from "../stores/useRemoteEnvironmentStore";
 
 import { codexPageRegistry } from '../components/codex/codexPageRegistry';
 
@@ -215,9 +220,44 @@ export function CodexAccountsView(props: CodexAccountsViewProps) {
   const cliLaunchAccount = cliLaunchModal?.target === "account"
     ? accounts.find((entry) => entry.id === cliLaunchModal.accountId)
     : undefined;
+  const activeEnvironmentId = useRemoteEnvironmentStore((s) => s.activeEnvironmentId);
+  const isRemoteEnvironment = activeEnvironmentId !== LOCAL_ENVIRONMENT_ID;
+  const previewTarget = props.launchPreviewEnvironmentId;
+  const remoteLabel = useRemoteEnvironmentStore(state =>
+    previewTarget === LOCAL_ENVIRONMENT_ID || props.launchPreviewCliIntent ? undefined :
+      state.environments.find(env => env.id === previewTarget)?.name || previewTarget,
+  );
+  useEffect(() => {
+    if (activeLaunchPreviewAccount && previewTarget !== activeEnvironmentId) {
+      setLaunchPreviewAccount(null);
+    }
+  }, [activeEnvironmentId, activeLaunchPreviewAccount, previewTarget, setLaunchPreviewAccount]);
+
+  useEffect(() => {
+    if (isRemoteEnvironment && activeTab !== "overview") {
+      setActiveTab("overview");
+    }
+  }, [isRemoteEnvironment, activeTab, setActiveTab]);
+
   useEffect(() => {
     if (props.active && hasGuideRequest('codex')) setActiveTab('overview');
   }, [props.active, setActiveTab]);
+
+  const pendingPreviewId = useCodexPelicanStore(state => state.pendingAccountPreviewId);
+  const { openAccountLaunchPreview, setMessage } = props;
+  useEffect(() => {
+    if (!props.active || !pendingPreviewId) return;
+    const id = useCodexPelicanStore.getState().takeAccountPreview();
+    if (!id) return;
+    setActiveTab('overview');
+    const account = accounts.find(item => item.id === id);
+    if (!account) {
+      setMessage({ text: t('instances.quota.accountMissing'), tone: 'error' });
+      return;
+    }
+    // The regular switch button may immediately switch an SSH target. Only open the preview.
+    openAccountLaunchPreview(account);
+  }, [props.active, pendingPreviewId, accounts, openAccountLaunchPreview, setActiveTab, setMessage, t]);
 
   const cliLaunchPlan = cliLaunchAccount ? buildCodexAccountPresentation(cliLaunchAccount, t) : null;
 
@@ -225,13 +265,15 @@ export function CodexAccountsView(props: CodexAccountsViewProps) {
     <div
       className={`codex-accounts-page codex-accounts-page--${overviewLayoutMode}`}
     >
-      <CodexOverviewTabsHeader
-        pageRegistry={pageRegistry}
-        active={activeTab}
-        onTabChange={(tab) => tab === 'proxy' ? openProxyManagement({ section: 'accounts', platform: 'codex' }) : setActiveTab(tab)}
-        tabs={topLayout.order}
-        tabPlacement={topLayout.placement}
-      />
+      {!isRemoteEnvironment && (
+        <CodexOverviewTabsHeader
+          pageRegistry={pageRegistry}
+          active={activeTab}
+          onTabChange={(tab) => tab === 'proxy' ? openProxyManagement({ section: 'accounts', platform: 'codex' }) : setActiveTab(tab)}
+          tabs={topLayout.order}
+          tabPlacement={topLayout.placement}
+        />
+      )}
 
       {activeTab === "overview" && <CodexDeviceRestrictions accounts={accounts} maskAccountText={maskAccountText} />}
 
@@ -250,6 +292,8 @@ export function CodexAccountsView(props: CodexAccountsViewProps) {
         onBack={() => setActiveTab("overview")}
       />}
       {activeTab === "quota-history" && <CodexQuotaHistoryPage
+        poolIds={localAccessCollection?.accountIds}
+        pausedAccountIds={localAccessCollection?.pausedAccountIds}
         accounts={accounts}
         resolveDisplayName={(account) =>
           maskAccountText(resolveCodexAccountDisplayName(account, t("common.apiKeyAccount")))
@@ -997,9 +1041,13 @@ export function CodexAccountsView(props: CodexAccountsViewProps) {
           showCancelButton
         />
       )}
-      {activeLaunchPreviewAccount && (
+      {activeLaunchPreviewAccount && previewTarget === activeEnvironmentId && (
         <CodexLaunchPreviewModal
+          key={JSON.stringify([previewTarget, props.launchPreviewCliIntent])}
+          remoteLabel={remoteLabel}
+          localCliPreview={props.launchPreviewCliIntent && isRemoteEnvironment}
           account={activeLaunchPreviewAccount}
+          launchBlockedReason={props.getCodexSwitchOrLaunchBlockedReason(activeLaunchPreviewAccount)}
           accountLabel={maskAccountText(
             buildCodexAccountPresentation(activeLaunchPreviewAccount, t)
               .displayName ||

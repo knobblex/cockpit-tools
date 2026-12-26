@@ -12,7 +12,6 @@ const CODEX_AUTO_SWITCH_RECHECK_INTERVAL: Duration = Duration::from_secs(10);
 const CODEX_AUTO_SWITCH_WAITING_FOR_IDLE: &str = "CODEX_AUTO_SWITCH_WAITING_FOR_IDLE";
 const CODEX_AUTO_SWITCH_SELECTION_CHANGED: &str = "CODEX_AUTO_SWITCH_SELECTION_CHANGED";
 
-
 struct CodexPostRefreshRun<'a> {
     state: &'a AtomicU8,
     owns_worker: bool,
@@ -880,6 +879,65 @@ pub async fn get_codex_account(account_id: String) -> Result<Option<CodexAccount
 }
 
 /// 获取当前激活的 Codex 账号
+fn unique_local_codex_account_id<'a>(
+    email: &str,
+    accounts: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Option<String> {
+    let mut matches = accounts
+        .into_iter()
+        .filter(|(_, address)| address.eq_ignore_ascii_case(email));
+    let (id, _) = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    Some(id.to_owned())
+}
+
+// Display-only lookup. The UI receives an already managed account ID, never credentials.
+#[tauri::command]
+pub fn get_local_codex_display_account_id() -> Option<String> {
+    let home = codex_account::get_codex_home();
+    let auth = codex_account::read_configured_codex_auth_value(&home).ok()??;
+    let tokens = auth.get("tokens")?;
+    let id_token = tokens.get("id_token")?.as_str()?;
+    let claims = codex_account::decode_jwt_payload(id_token).ok()?;
+    let email = claims
+        .email
+        .or_else(|| claims.profile_data.and_then(|profile| profile.email))?;
+    if email.trim().is_empty() {
+        return None;
+    }
+    let accounts = codex_account::list_accounts();
+    unique_local_codex_account_id(
+        email.trim(),
+        accounts
+            .iter()
+            .filter(|account| {
+                !account.is_api_key_auth() && !codex_account::is_chatgpt_plan_account(account)
+            })
+            .map(|account| (account.id.as_str(), account.email.as_str())),
+    )
+}
+
+#[cfg(test)]
+#[test]
+fn local_display_account_requires_exact_unique_identity() {
+    let a = ("one", "test1@example.com");
+    let b = ("two", "test2@example.com");
+    assert_eq!(
+        unique_local_codex_account_id("TEST2@example.com", [a, b]).as_deref(),
+        Some("two")
+    );
+    assert_eq!(
+        unique_local_codex_account_id("test@example.com", [a, b]),
+        None
+    );
+    assert_eq!(
+        unique_local_codex_account_id("test1@example.com", [a, ("alt", a.1)]),
+        None
+    );
+}
+
 #[tauri::command]
 pub fn get_current_codex_account() -> Result<Option<CodexAccount>, String> {
     Ok(codex_account::get_current_account())
@@ -2036,8 +2094,13 @@ pub(crate) fn run_codex_post_refresh_checks(
 }
 
 async fn run_codex_post_refresh_check_once(app: &AppHandle) {
+    // A timer or a refresh returning cached quota cannot authorize a probe.
+    // Consume only commits known before this switch decision.
+    let refreshed = crate::modules::codex_quota_sync::take_committed_accounts();
     let mut switched = false;
-    match codex_account::pick_auto_switch_target_if_needed() {
+    let selection = codex_account::pick_auto_switch_target_if_needed();
+    let can_recover = matches!(&selection, Ok(None));
+    match selection {
         Ok(Some(selection)) => match active_switch::check(app, &selection).await {
             Err("switch_cancelled") => {}
             Err(reason) => {
@@ -2100,6 +2163,11 @@ async fn run_codex_post_refresh_check_once(app: &AppHandle) {
         if let Err(error) = codex_account::run_quota_alert_if_needed() {
             logger::log_warn(&format!("[QuotaAlert][Codex] 预警检查失败: {error}"));
         }
+    }
+    // An attempted or deferred switch takes precedence. Never block the next
+    // switch check, tray update or alert on desktop RPC.
+    if can_recover && !refreshed.is_empty() {
+        crate::modules::codex_app_injection::schedule_desktop_quota_recovery(refreshed);
     }
 }
 
@@ -2363,8 +2431,15 @@ pub async fn import_codex_from_json(
 
 /// 导出 Codex 账号
 #[tauri::command]
-pub fn export_codex_accounts(account_ids: Vec<String>) -> Result<String, String> {
-    codex_account::export_accounts(&account_ids)
+pub async fn export_codex_accounts(
+    account_ids: Vec<String>,
+    include_report: Option<bool>,
+) -> Result<crate::modules::account_export::Response, String> {
+    tokio::task::spawn_blocking(move || {
+        codex_account::export_accounts(&account_ids)?.response(include_report.unwrap_or(false))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// 从本地文件导入 Codex 账号。
@@ -2648,6 +2723,11 @@ pub async fn codex_oauth_device_auth_start(
     codex_oauth::start_device_auth(app_handle).await
 }
 
+#[tauri::command]
+pub fn codex_oauth_browser_proxy_supported() -> bool {
+    codex_oauth::browser_proxy_supported()
+}
+
 /// OAuth：在内置无痕 WebView 中打开当前授权地址
 #[tauri::command]
 pub fn codex_oauth_open_incognito_window(
@@ -2790,6 +2870,7 @@ pub fn add_codex_account_with_api_key(
     account_name: Option<String>,
     api_model_context_windows: Option<std::collections::HashMap<String, i64>>,
     api_auth_scheme: Option<String>,
+    api_responses_tools: Option<String>,
 ) -> Result<CodexAccount, String> {
     let account = codex_account::upsert_api_key_account(
         api_key,
@@ -2807,6 +2888,7 @@ pub fn add_codex_account_with_api_key(
         account_name,
         api_model_context_windows,
         api_auth_scheme.clone(),
+        api_responses_tools.clone(),
     )?;
     codex_account::load_account(&account.id).ok_or_else(|| "账号保存后无法读取".to_string())
 }
@@ -2948,6 +3030,7 @@ pub async fn update_codex_api_key_credentials(
     account_name: Option<String>,
     api_model_context_windows: Option<std::collections::HashMap<String, i64>>,
     api_auth_scheme: Option<String>,
+    api_responses_tools: Option<String>,
 ) -> Result<CodexAccount, String> {
     tauri::async_runtime::spawn_blocking(move || codex_account::update_api_key_credentials(
         &account_id,
@@ -2966,6 +3049,7 @@ pub async fn update_codex_api_key_credentials(
         account_name,
         api_model_context_windows,
         api_auth_scheme.clone(),
+        api_responses_tools.clone(),
     ))
     .await.map_err(|error| format!("更新 API Key 任务失败: {}", error))?
 }
@@ -2985,6 +3069,7 @@ pub async fn sync_codex_api_key_provider_accounts(
     api_vision_routing_model: Option<String>,
     api_model_context_windows: Option<std::collections::HashMap<String, i64>>,
     api_auth_scheme: Option<String>,
+    api_responses_tools: Option<String>,
 ) -> Result<usize, String> {
     tauri::async_runtime::spawn_blocking(move || {
         codex_account::sync_api_key_provider_accounts(
@@ -3001,6 +3086,7 @@ pub async fn sync_codex_api_key_provider_accounts(
             api_vision_routing_model,
             api_model_context_windows,
             api_auth_scheme.clone(),
+            api_responses_tools.clone(),
         )
     })
     .await
@@ -3022,7 +3108,6 @@ pub async fn update_codex_account_tags(
 ) -> Result<CodexAccount, String> {
     codex_account::update_account_tags(&account_id, tags)
 }
-
 
 #[tauri::command]
 pub async fn update_codex_account_instance_access(
@@ -3069,6 +3154,7 @@ pub async fn update_codex_account_api_model_mappings(
 #[tauri::command]
 pub async fn update_codex_account_note(
     account_id: String,
+    switch_thresholds: Option<codex_account::SwitchThresholdUpdate>,
     note: Option<String>,
     two_factor_secret: Option<String>,
     account_password: Option<String>,
@@ -3086,6 +3172,7 @@ pub async fn update_codex_account_note(
             mail_url,
         },
         chatgpt_account_id,
+        switch_thresholds,
     )
 }
 
@@ -3287,6 +3374,7 @@ pub async fn codex_wakeup_test(
             model_reasoning_effort,
         },
         codex_wakeup::TaskRunContext {
+            stagger_claim_id: None,
             trigger_type: "test".to_string(),
             task_id: None,
             task_name: None,
@@ -3305,6 +3393,13 @@ pub fn codex_wakeup_pending_confirmations() -> Result<Vec<crate::modules::codex_
 #[tauri::command]
 pub fn codex_wakeup_respond_confirmation(request_id: String, approved: bool) -> Result<(), String> {
     crate::modules::codex_wakeup_confirmation::respond(&request_id, approved)
+}
+
+#[tauri::command]
+pub async fn codex_wakeup_cancel_stagger_round(
+    task_id: String,
+) -> Result<codex_wakeup::CodexWakeupState, String> {
+    codex_wakeup::run_state_task(move || codex_wakeup::cancel_stagger_round(&task_id)).await
 }
 
 #[tauri::command]

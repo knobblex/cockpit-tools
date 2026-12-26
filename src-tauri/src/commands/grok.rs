@@ -234,7 +234,7 @@ pub fn grok_execute_cli_install_command(terminal: Option<String>) -> Result<(), 
         let terminal = terminal.unwrap_or(configured_terminal).trim().to_string();
         let shell_command = format!("{}; exec bash", command);
         let open = |program: &str, args: &[&str]| {
-            Command::new(program)
+            super::linux_terminal::command(program)
                 .args(args)
                 .spawn()
                 .map(|_| ())
@@ -323,8 +323,15 @@ pub fn import_grok_from_local() -> Result<Vec<GrokAccountView>, String> {
 }
 
 #[tauri::command]
-pub fn export_grok_accounts(account_ids: Vec<String>) -> Result<String, String> {
-    grok_account::export_accounts(&account_ids)
+pub async fn export_grok_accounts(
+    account_ids: Vec<String>,
+    include_report: Option<bool>,
+) -> Result<crate::modules::account_export::Response, String> {
+    tokio::task::spawn_blocking(move || {
+        grok_account::export_accounts(&account_ids)?.response(include_report.unwrap_or(false))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

@@ -81,6 +81,7 @@ pub(super) fn ingress(mut body: Value) -> Result<Value, ServiceError> {
 enum Repair {
     Reasoning(super::encrypted_reasoning::Repair),
     PersistentEffort,
+    ReasoningEffortMax,
     Remove(String),
     RemoveAll(Vec<String>),
     Status(String),
@@ -94,6 +95,14 @@ impl Repair {
             Self::PersistentEffort => body.get_mut("reasoning")
                 .and_then(Value::as_object_mut)
                 .is_some_and(|reasoning| reasoning.remove("effort").is_some()),
+            Self::ReasoningEffortMax => body
+                .pointer_mut("/reasoning/effort")
+                .filter(|effort| effort.as_str() == Some("ultra"))
+                .map(|effort| {
+                    *effort = Value::String("max".into());
+                    true
+                })
+                .unwrap_or(false),
             Self::Remove(pointer) => {
                 let Some((parent, key)) = pointer.rsplit_once('/') else {
                     return false;
@@ -274,6 +283,88 @@ fn persistent_effort_repair(route: &Route, body: &Value, event: &Value) -> Optio
     Some(Repair::PersistentEffort)
 }
 
+// Match only the complete HTTP validation envelope actually observed. In
+// particular, an embedded error next to output/usage or an execution marker
+// (even one nested in the error itself) cannot authorize another send.
+fn validation_rejection(event: &Value, param: &str, message: &str) -> bool {
+    let error = &event["error"];
+    event.as_object().is_some_and(|o| o.len() == 1)
+        && error.as_object().is_some_and(|o| o.len() == 4)
+        && error["type"] == "invalid_request_error"
+        && error["code"] == "invalid_value"
+        && error["param"] == param
+        && error["message"] == message
+}
+
+pub(super) fn native_astra(route: &Route) -> bool {
+    route.chatgpt
+        && !route.chatgpt_plan
+        && route.wire_api == super::contract::WireApi::Responses
+        && route.model == "gpt-6.3-astra"
+        && !super::grok_errors::applies(route)
+}
+
+// Codex's UI preset is not a general instruction to rewrite every request.
+// Keep the first send intact. Allow exactly the observed list of valid efforts.
+fn reasoning_effort_max_repair(body: &Value, error: &Value) -> Option<Repair> {
+    (body["model"] == "gpt-6.3-astra"
+        && body["reasoning"]["effort"] == "ultra"
+        && validation_rejection(error, "reasoning.effort",
+            "Invalid value: 'ultra'. Supported values are: 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', and 'max'."))
+        .then_some(Repair::ReasoningEffortMax)
+}
+
+fn contains_inline_audio(parts: &Value) -> bool {
+    parts.as_array().is_some_and(|parts| parts.iter().any(|part| {
+        part["type"] == "input_audio" && part["audio_url"].as_str().is_some_and(|url| {
+            url.strip_prefix("data:audio/")
+                .and_then(|rest| rest.split_once(";base64,"))
+                .is_some_and(|(format, data)| !format.trim().is_empty() && !data.trim().is_empty())
+        })
+    }))
+}
+
+/// Media emitted by a client tool is carried by the result's output array.
+/// Never parse text, arguments, opaque references or tool schemas as media.
+/// The full identity and portability checks in mapping still run afterwards.
+fn has_replayable_audio_input(body: &Value) -> bool {
+    let Some(items) = body["input"].as_array() else { return false };
+    let mut tool_audio = false;
+    for item in items {
+        match item["type"].as_str() {
+            Some("message") | None if item["role"] == "user"
+                && contains_inline_audio(&item["content"]) => return true,
+            Some("function_call_output" | "custom_tool_call_output")
+                if item["call_id"].as_str().is_some_and(|id| !id.trim().is_empty())
+                    && contains_inline_audio(&item["output"]) => tool_audio = true,
+            _ => {}
+        }
+    }
+    tool_audio && super::identity::rebuild::paired_tools(items)
+}
+
+/// This signal is only for a checked capability replacement. It never
+/// authorizes deleting audio, retrying a transient failure, or cooling a key.
+pub(super) fn audio_rejection(
+    prepared: &super::mapping::Prepared,
+    status: u16,
+    event: &Value,
+) -> bool {
+    status == 400
+        && validation_rejection(event, "input", "Audio input is not supported by this model.")
+        && native_astra(&prepared.route)
+        && prepared.capability_fallback_enabled
+        && !prepared.compact
+        && prepared.raw_chat.is_none()
+        && prepared.image_route_request.is_none()
+        && !prepared.transport_pinned
+        && prepared.execution.selected_account().is_none()
+        && prepared.request.target_account_id.is_none()
+        && prepared.request.auxiliary.is_none()
+        && prepared.request.required_capabilities.iter().any(|id| id == "audio_input")
+        && has_replayable_audio_input(&prepared.body)
+}
+
 fn repair(body: &Value, error: &Value) -> Option<Repair> {
     // Google wraps its error envelope in a one-element array.
     let error = error.as_array().and_then(|errors| errors.first()).unwrap_or(error);
@@ -309,6 +400,26 @@ fn repair(body: &Value, error: &Value) -> Option<Repair> {
         && (code == "invalid_parameter" || message.contains("not supported on this model"))
     {
         return Some(Repair::Remove(pointer));
+    }
+    // Some upstream nodes intermittently reject the hosted web-search
+    // `indexed_web_access` declaration that other nodes accept. Only drop
+    // it after the upstream names it explicitly; pre-stripping would
+    // silently downgrade indexed search on every request.
+    if explicit {
+        if let Some(rest) = param.strip_prefix("tools[") {
+            if let Some((index, "indexed_web_access")) = rest.split_once("].") {
+                if let Ok(index) = index.parse::<usize>() {
+                    let tool = body["tools"].as_array().and_then(|tools| tools.get(index));
+                    if matches!(
+                        tool.and_then(|tool| tool["type"].as_str()),
+                        Some("web_search" | "web_search_preview" | "web_search_preview_2025_03_11")
+                    ) && tool.is_some_and(|tool| tool.get("indexed_web_access").is_some())
+                    {
+                        return Some(Repair::Remove(pointer));
+                    }
+                }
+            }
+        }
     }
     let rest = param.strip_prefix("input[")?;
     let (index, field) = rest.split_once("].")?;
@@ -367,6 +478,7 @@ impl Budget {
     pub fn reason(&self) -> &'static str {
         match self.repairs.last() {
             Some((_, _, Repair::PersistentEffort)) => "persistent_effort_omitted_on_retry",
+            Some((_, _, Repair::ReasoningEffortMax)) => "reasoning_effort_ultra_fallback_to_max",
             Some((_, _, Repair::Reasoning(_))) => "encrypted_reasoning_repaired",
             _ => "unsupported_field_repaired",
         }
@@ -403,8 +515,12 @@ impl Budget {
         self.last_reasoning = false;
         let reasoning = (allow_reasoning && !self.reasoning_repaired && route.wire_api == super::contract::WireApi::Responses && !route.chatgpt_plan)
             .then(|| super::encrypted_reasoning::Repair::rejected(body, event)).flatten();
+        let reasoning_effort = (ordinary && native_astra(route))
+            .then(|| reasoning_effort_max_repair(body, event))
+            .flatten();
         let Some(repair) = reasoning
             .map(Repair::Reasoning)
+            .or(reasoning_effort)
             .or_else(|| ordinary.then(|| persistent_effort_repair(route, body, event)).flatten())
             .or_else(|| repair(body, event))
         else {
@@ -419,5 +535,129 @@ impl Budget {
         self.reasoning_repaired |= self.last_reasoning;
         self.repairs.push(key);
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn retries_ultra_as_max_only_after_explicit_supported_values_error() {
+        let body = json!({"model":"gpt-6.3-astra","reasoning":{"effort":"ultra"}});
+        let error = json!({
+            "error": {
+                "type": "invalid_request_error",
+                "code": "invalid_value",
+                "param": "reasoning.effort",
+                "message": "Invalid value: 'ultra'. Supported values are: 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', and 'max'."
+            }
+        });
+        let repair = reasoning_effort_max_repair(&body, &error)
+            .expect("explicit ultra rejection should be repairable");
+        assert_eq!(repair, Repair::ReasoningEffortMax);
+
+        let mut retry = body.clone();
+        assert!(repair.apply(&mut retry));
+        assert_eq!(retry.pointer("/reasoning/effort"), Some(&json!("max")));
+        assert!(!repair.apply(&mut retry));
+        for (path, value) in [
+            ("/error/message", "Both 'ultra' and 'max' are unsupported."),
+            ("/error/type", "permission_error"),
+            ("/error/code", "unsupported_value"),
+            ("/error/param", "input"),
+        ] {
+            let mut other = error.clone();
+            *other.pointer_mut(path).unwrap() = json!(value);
+            assert!(reasoning_effort_max_repair(&body, &other).is_none());
+        }
+        let mut started = error.clone();
+        started["error"]["execution_started"] = json!(true);
+        assert!(reasoning_effort_max_repair(&body, &started).is_none());
+        let mut other = body.clone();
+        other["model"] = json!("different-model");
+        assert!(reasoning_effort_max_repair(&other, &error).is_none());
+    }
+
+    #[test]
+    fn does_not_change_ultra_for_unrelated_errors() {
+        let body = json!({"model":"gpt-6.3-astra","reasoning":{"effort":"ultra"}});
+        let error = json!({
+            "error": {
+                "code": "invalid_value",
+                "param": "reasoning.effort",
+                "message": "The account is temporarily unavailable"
+            }
+        });
+        assert!(reasoning_effort_max_repair(&body, &error).is_none());
+    }
+
+    #[test]
+    fn removes_indexed_web_access_only_after_explicit_rejection() {
+        let body = json!({"tools":[
+            {"type":"function","name":"shell"},
+            {"type":"web_search","external_web_access":true,"indexed_web_access":true}
+        ]});
+        let error = json!({"error":{
+            "code":"unknown_parameter",
+            "param":"tools[1].indexed_web_access",
+            "message":"Unknown parameter: 'tools[1].indexed_web_access'."
+        }});
+        let repair = repair(&body, &error).expect("explicit rejection should be repairable");
+        let mut retry = body.clone();
+        assert!(repair.apply(&mut retry));
+        assert!(retry["tools"][1].get("indexed_web_access").is_none());
+        assert_eq!(retry["tools"][1]["external_web_access"], json!(true));
+        assert!(!repair.apply(&mut retry));
+    }
+
+    #[test]
+    fn grok_keeps_indexed_web_access_until_the_upstream_rejects_it() {
+        let (mut body, _) = super::super::grok_wire::prepare(json!({"tools":[{
+            "type":"web_search_preview","external_web_access":true,
+            "indexed_web_access":true,"search_context_size":"low"
+        }]})).unwrap();
+        assert_eq!(body["tools"][0], json!({"type":"web_search","indexed_web_access":true}));
+        let error = json!({"error":{"code":"unsupported_parameter","param":"tools[0].indexed_web_access"}});
+        assert!(repair(&body, &error).unwrap().apply(&mut body));
+        assert_eq!(body["tools"][0], json!({"type":"web_search"}));
+    }
+
+    #[test]
+    fn keeps_indexed_web_access_without_explicit_rejection() {
+        let body = json!({"tools":[
+            {"type":"web_search","external_web_access":true,"indexed_web_access":true}
+        ]});
+        for error in [
+            json!({"error":{"code":"rate_limit_exceeded","param":"tools[0].indexed_web_access","message":"slow down"}}),
+            json!({"error":{"code":"unknown_parameter","param":"tools[0].external_web_access","message":"Unknown parameter"}}),
+        ] {
+            assert!(repair(&body, &error).is_none());
+        }
+        // Same field name on a function tool is not the hosted declaration.
+        let function_body = json!({"tools":[{"type":"function","indexed_web_access":true}]});
+        let error = json!({"error":{
+            "code":"unknown_parameter",
+            "param":"tools[0].indexed_web_access",
+            "message":"Unknown parameter: 'tools[0].indexed_web_access'."
+        }});
+        assert!(repair(&function_body, &error).is_none());
+        // Field absent: nothing to repair.
+        let absent = json!({"tools":[{"type":"web_search"}]});
+        assert!(repair(&absent, &error).is_none());
+    }
+
+    #[test]
+    fn does_not_change_other_reasoning_levels() {
+        let body = json!({"model":"gpt-6.3-astra","reasoning":{"effort":"max"}});
+        let error = json!({
+            "error": {
+                "code": "invalid_value",
+                "param": "reasoning.effort",
+                "message": "Invalid value: 'max'. Supported values are: 'none', 'minimal'."
+            }
+        });
+        assert!(reasoning_effort_max_repair(&body, &error).is_none());
     }
 }

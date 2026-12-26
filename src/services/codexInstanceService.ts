@@ -57,9 +57,12 @@ export interface PendingCodexSwitch {
   modelRouting?: CodexInstanceModelRouting;
 }
 
+export type CodexMaintenanceAction = 'reset' | 'undo' | { websocket: { provider: string; enabled: boolean } };
+
 export async function startInstance(
   instanceId: string,
   options?: {
+    maintenance?: CodexMaintenanceAction;
     transferConflictingAccount?: boolean;
     skipFailedStep?: string;
     expectedSwitchBinding?: string;
@@ -74,6 +77,7 @@ export async function startInstance(
   try {
     const args = {
       instanceId,
+      ...(options?.maintenance && { maintenance: options.maintenance }),
       transferConflictingAccount:
         options?.transferConflictingAccount === true ? true : null,
       skipFailedStep: options?.skipFailedStep ?? null,
@@ -608,10 +612,13 @@ export type CodexSessionResumeTarget =
   | "recentActivity" | "lastCreated" | "previousDesktopSession" | "specific" | "allRunning";
 
 export interface CodexSessionResumeSettings {
+  onQuotaReset?: boolean;
   enabled: boolean;
   target: CodexSessionResumeTarget;
+  waitSeconds: 25 | 60 | 120;
   threadId: string | null;
   prompt: string;
+  resumeAfterQuotaReset: boolean;
 }
 
 export function getCodexSessionResumeSettings(instanceId: string) {
@@ -631,4 +638,10 @@ export async function openSessionRollout(
     instanceId: instanceId ?? null,
     sessionId,
   });
+}
+
+export function quotaResumeQueue(instanceId: string, cancel?: string) {
+  return invoke<{ thread: string; turn: string; time: number; reset: number | null }[]>(
+    "codex_quota_resume_queue", { instanceId, cancel },
+  );
 }

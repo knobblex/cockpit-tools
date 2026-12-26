@@ -13,6 +13,7 @@ import {
 } from '../utils/codexLocalAccessAccounts.ts';
 import type { CodexAccount } from '../types/codex';
 import { parseCodexSwitchAuthFailure } from '../utils/codexSwitchAuthFailure';
+import { chatGptPlanSourceMemberIds } from '../utils/chatgptPlanOverview';
 
 // Exercise the production handlers without mounting their unrelated page UI.
 function handler(file: string, name: string, context: Record<string, unknown>) {
@@ -218,7 +219,7 @@ test('saving routing options sends the mapping draft and accepts the persisted s
       switchNoticeModeDraft: "detailed",
       sessionIdentityMappingEnabledDraft: enabled,
       sessionAffinityDraft: true, sessionAffinityTtlDraft: '3600',
-      responsesWebsocketsEnabledDraft: false, maxRetryCredentialsDraft: '0', maxRetryIntervalDraft: '3',
+      responsesWebsocketsEnabledDraft: false, chatClientToolSearchDraft: enabled, maxRetryCredentialsDraft: '0', maxRetryIntervalDraft: '3',
       disableCoolingDraft: false, immediateSseResponseDraft: false,
       maxConcurrentImageRequestsDraft: '1', maxAccountConcurrencyDraft: '2', accountConcurrencyWaitDraft: '120',
       parseIntegerDraft: Number, routingSaving: false,
@@ -233,12 +234,85 @@ test('saving routing options sends the mapping draft and accepts the persisted s
     assert.equal(calls.length, 1);
     assert.equal(calls[0].switchNoticeMode, "detailed");
     assert.equal(calls[0].sessionIdentityMappingEnabled, enabled);
+    assert.equal(calls[0].chatClientToolSearch, enabled);
     assert.equal(calls[0].sessionAffinity, true);
     assert.equal(saved, next);
     assert.deepEqual(busy, [true, false]);
   }
 });
 
+
+test('account preview opens without switching and manages service membership by the original account ID', async () => {
+  const calls: string[] = [];
+  const account = { id: 'source', email: 'example@example.org', account_password: 'private' };
+  const open = handler('./useCodexAccountsAccessController.tsx', 'openAccountLaunchPreview', {
+    LOCAL_ENVIRONMENT_ID:'local', useRemoteEnvironmentStore:{getState:()=>({activeEnvironmentId:'local'})}, setLaunchPreviewEnvironmentId() {},
+    restoreLaunchPreviewInstanceId: (id: string) => calls.push('instance:' + id),
+    setLaunchPreviewCliIntent: (flag: boolean) => calls.push('cli:' + flag),
+    setLaunchPreviewAccount: (item: typeof account) => calls.push('preview:' + item.id),
+  });
+  await open(account);
+  assert.deepEqual(calls, ['instance:source', 'cli:false', 'preview:source']);
+  for (const member of ['', 'source', 'chatgpt_plan_abc']) {
+    const build = handler('./useCodexAccountsOverviewController.tsx', 'buildAccountLaunchPreviewActions', {
+      accounts: [account], chatGptPlanSourceMemberIds,
+      planOverview: { accounts: [{ id: 'abc', source_account_id: account.id, source_binding_valid: true }] },
+      resolvePresentation: () => ({ displayName: account.email, quotaItems: [] }),
+      isCodexApiKeyAccount: () => false, isCodexNewApiAccount: () => false,
+      isPendingOAuthCodexAccount: () => false, resolveSubscriptionPresentation: () => null,
+      resolveQuotaErrorMeta: () => ({}), maskAccountText: (value: string) => value && '***',
+      acpSource: () => undefined, localAccessAccountIdSet: new Set(member ? [member] : []),
+      addingLocalAccessAccountId: null, canDirectlyAddLocalAccessAccount: () => !member,
+      t: (key: string) => key, renderResetCreditControls: () => null, refreshing: null,
+      cliLaunchingAccountId: null,
+      handleRemoveLocalAccessAccount: (id: string, view: string) => calls.push(`remove:${id}:${view}`),
+      handleAddLocalAccessAccount: (id: string, view: string) => calls.push(`add:${id}:${view}`),
+    });
+    const actions = await build(account) as Array<{ id: string; description: string; onAction: () => void }>;
+    assert.ok(actions.every(action => !/example@|private/.test(action.description)));
+    const service = actions.find(action => action.id === 'api-service-membership');
+    assert.ok(service);
+    await service.onAction();
+    assert.equal(calls.pop(), member ? 'remove:source:preview' : 'add:source:preview');
+  }
+});
+
+test('editing only a display name skips credential writes, and retrying local storage never replays a saved note', async () => {
+  const calls: string[] = [];
+  const noop = () => {};
+  const edits = { alias: true, details: false };
+  const form = { alias: 'New', note: 'Project', twoFactorSecret: 'untouched' };
+  let storageFailed = false;
+  const submit = handler('./useCodexAccountsBaseController.tsx', 'handleSubmitAccountNote', {
+    activeAccountNoteMode: 'account', activeAccountNoteSaving: false, accountNoteReadStatus: 'ready',
+    editingAccountNoteId: 'right', activeAccountNoteForm: form, accountNoteEdits: { current: edits },
+    activeAccountUsesPersonalAccessToken: false, EMPTY_CODEX_ACCOUNT_NOTE_FORM: {},
+    useCodexAccountStore: { getState: () => ({ accounts: [{ id: 'other' }, { id: 'right' }] }) },
+    store: { updateAccountNote: async (id: string, values: object) => {
+      assert.ok(!('alias' in values));
+      calls.push('note:' + id);
+    } },
+    saveCodexAccountAlias: (id: string, value: string) => {
+      if (storageFailed) throw new Error('disk');
+      calls.push(`alias:${id}:${value}`);
+    },
+    t: (key: string) => key, setMessage: () => calls.push('saved'),
+    setAccountNoteError: (message: string) => { if (message) calls.push(message); },
+    setSavingAccountNote: noop, setAccountNoteFieldErrors: noop, setEditingAccountNoteForm: noop,
+    setEditingAccountNoteId: noop, setPendingOAuthNoteModalOpen: noop, setAccountNoteCopiedKey: noop,
+    setAccountNoteMfaPickerOpen: noop, resetAccountNoteMailPreview: noop,
+  });
+  await submit();
+  assert.deepEqual(calls.splice(0), ['alias:right:New', 'saved']);
+  edits.details = true;
+  storageFailed = true;
+  form.twoFactorSecret = '';
+  await submit();
+  assert.deepEqual(calls.splice(0), ['note:right', 'codex.accountAlias.error']);
+  storageFailed = false;
+  await submit();
+  assert.deepEqual(calls, ['alias:right:New', 'saved']);
+});
 
 test('a platform card adds the source member without requiring a Codex account row', async () => {
   for (const platform of ['antigravity', 'workbuddy']) {
@@ -294,7 +368,7 @@ test('saving affinity during a partial read keeps saved members and routing, but
     setNotice() {}, setSessionAffinityTtlError() {}, setMemberSavePending() {}, onClose() {},
     selected, collection, completeLocalAccessAccounts: accounts,
     localAccessAccountById: new Map(accounts.map(account => [account.id, account])),
-    sessionAffinityTtlSeconds: '600', sessionAffinity: false, sessionIdentityMappingEnabled: true, switchNoticeMode: 'off',
+    sessionAffinityTtlSeconds: '600', sessionAffinity: false, sessionIdentityMappingEnabled: true, switchNoticeMode: 'off', chatClientToolSearch: true,
     customRoutingDraft: { b: { isBackup: true } }, customRoutingRuleByAccountId: new Map(),
     imageGenerationPolicies: {}, filterCodexLocalAccessAccountIds, resolveCodexMemberImagePolicy, t,
     onSaveAccounts: (options: { accountIds: string[] }) => save(options.accountIds, accounts, collection, options, t),
@@ -303,6 +377,7 @@ test('saving affinity during a partial read keeps saved members and routing, but
   assert.deepEqual(errors, []);
   assert.deepEqual(JSON.parse(JSON.stringify(requests[0].slice(0, 4))), [collection.accountIds, ['b'], [], false]);
   assert.equal(requests[0][8], 'off');
+  assert.equal(requests[0][9], true);
   selected.delete('b');
   await submit();
   assert.deepEqual(requests[1][0], ['a', 'paused']);
@@ -327,6 +402,7 @@ test('both member entry points save selected Free accounts regardless of the leg
     backupAccountIds: ['antigravity-oauth:existing', 'unselected'],
     preferredAccountIds: ['antigravity-oauth:new'],
     sessionIdentityMappingEnabled: true,
+    chatClientToolSearch: true,
     sessionAffinity: true,
     sessionAffinityTtlMs: 3600,
     imageGenerationAccountPolicies: {},
@@ -354,7 +430,7 @@ test('both member entry points save selected Free accounts regardless of the leg
   await page(
     memberIds, options.backupAccountIds, options.preferredAccountIds,
     options.imageGenerationAccountPolicies, options.officialAccountBindings,
-    options.sessionAffinity, options.sessionAffinityTtlMs, options.sessionIdentityMappingEnabled,
+    options.sessionAffinity, options.sessionAffinityTtlMs, options.sessionIdentityMappingEnabled, undefined, options.chatClientToolSearch,
   );
   assert.equal(requests.length, 2);
   assert.equal(requests[0], requests[1]);
@@ -607,7 +683,7 @@ test('partial ACP saves show masked account errors in the open member picker and
     setNotice() {}, setSessionAffinityTtlError() {}, setMemberSavePending: (value: boolean) => pending.push(value),
     selected: new Set(members.map(item => item.id)), collection: { accountIds: [] },
     completeLocalAccessAccounts: members, localAccessAccountById: new Map(members.map(item => [item.id, item])),
-    sessionAffinityTtlSeconds: '600', sessionAffinity: false, sessionIdentityMappingEnabled: true, switchNoticeMode: 'off',
+    sessionAffinityTtlSeconds: '600', sessionAffinity: false, sessionIdentityMappingEnabled: true, switchNoticeMode: 'off', chatClientToolSearch: true,
     customRoutingDraft: {}, customRoutingRuleByAccountId: new Map(), imageGenerationPolicies: {},
     filterCodexLocalAccessAccountIds, resolveCodexMemberImagePolicy,
     getCodexServiceMemberName: (account: CodexAccount) => account.email, maskAccountText: () => 'masked',
@@ -637,4 +713,57 @@ test('API service activation displays the bound account error without exposing t
     },
   });
   await assert.rejects(activate('second'), {message: 'expired'});
+});
+
+test('an account preview in SSH mode switches only the selected host, including a remembered local instance', async () => {
+  const routes: string[] = [];
+  let active = 'server-a';
+  const context: Record<string, unknown> = {
+    LOCAL_ENVIRONMENT_ID: 'local', launchPreviewEnvironmentId: active,
+    useRemoteEnvironmentStore: {getState: () => ({
+      activeEnvironmentId: active,
+      switchAgentAccount: async (id:string, agent:string, account:string) => {
+        routes.push([id,agent,account].join('/'));
+        return {environment_name:id,account_label:account};
+      },
+    })},
+    activeLaunchPreviewAccount:{id:'a'}, launchPreviewInstanceId:'remembered',
+    setLaunchPreviewAccount() {}, setMessage() {}, setSwitching() {},
+    maskAccountText:(s:string)=>s, t:(key:string)=>key,
+    persistCodexLaunchPreviewLastInstanceId:()=>routes.push('local-instance'),
+    isCodexApiKeyAccount:()=>false, launchPreviewCliIntent:false, DEFAULT_CODEX_INSTANCE_ID:'default',
+    codexInstanceService:{switchInstanceAccount:()=>routes.push('local-switch')},
+    getCodexSwitchOrLaunchBlockedReason:()=>null,
+  };
+  const source='./useCodexAccountsAccessController.tsx';
+  context.switchRemoteAccount=handler(source,'switchRemoteAccount',context);
+  const execute=handler(source,'handleExecuteLaunchPreview',context);
+  await execute(false);
+  assert.deepEqual(routes,['server-a/codex/a']);
+  active='local';
+  await assert.rejects(execute(false),/remoteEnv.targetChanged/);
+  assert.deepEqual(routes,['server-a/codex/a']);
+});
+
+test('an explicit local CLI preview from SSH keeps that action on this computer', async () => {
+  const actions: string[] = [];
+  const execute = handler('./useCodexAccountsAccessController.tsx', 'handleExecuteLaunchPreview', {
+    LOCAL_ENVIRONMENT_ID: 'local',
+    launchPreviewEnvironmentId: 'server-a',
+    useRemoteEnvironmentStore: { getState: () => ({ activeEnvironmentId: 'server-a' }) },
+    activeLaunchPreviewAccount: { id: 'a' },
+    launchPreviewInstanceId: 'remembered',
+    launchPreviewCliIntent: true,
+    persistCodexLaunchPreviewLastInstanceId() {},
+    isCodexApiKeyAccount: () => false,
+    switchRemoteAccount: () => actions.push('remote'),
+    buildCodexAccountPresentation: () => ({ displayName: 'label' }),
+    resolveCodexProviderBindAccountId: () => 'a',
+    setPendingCliLaunchTarget: (target: { accountId: string }) => actions.push('cli/' + target.accountId),
+    setLaunchPreviewCliIntent() {},
+    setLaunchPreviewAccount() {},
+    t: (key: string) => key,
+  });
+  assert.equal(await execute(true), true);
+  assert.deepEqual(actions, ['cli/a']);
 });

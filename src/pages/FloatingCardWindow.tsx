@@ -18,6 +18,11 @@ import { useCodexQuotaSync } from '../hooks/useCodexQuotaSync';
 import { isCodexLaunchCancelled } from '../utils/codexLaunchCancellation';
 import { formatAntigravitySwitchError } from '../utils/antigravitySwitchError';
 import { scheduleNextAntigravityQuotaReset } from '../utils/antigravityQuotaReset';
+import { useStaticCountdownNow } from '../hooks/useStaticCountdownNow';
+import {
+  collectAntigravityResetTargetMs,
+  collectCodexResetTargetMs,
+} from '../utils/staticCountdownClock';
 import { formatQoderError } from '../utils/qoderErrors';
 import { ClientInitializationStatus } from '../components/ClientInitializationStatus';
 import {
@@ -137,10 +142,17 @@ import {
   ACCOUNTS_CHANGED_EVENT,
   ACTIVE_PLATFORM_FOCUS_EVENT,
   CURRENT_ACCOUNT_CHANGED_EVENT,
+  createThrottledFocusReconciler,
+  isAntigravityPlatformId,
+  isBackgroundAccountSyncReason,
+  matchesFloatingCardSyncPlatform,
   persistFloatingCardPlatform,
+  resolveFloatingCardSyncedViewedAccountId,
+  shouldFollowCurrentAccountPlatformSwitch,
   type AccountSyncEventPayload,
   type ActivePlatformFocusPayload,
 } from '../utils/accountSyncEvents';
+import { reconcileAntigravityActiveAccount } from '../services/accountService';
 import './FloatingCardWindow.css';
 
 const windowInstance = getCurrentWindow();
@@ -439,10 +451,15 @@ export function FloatingCardWindow() {
       }
     };
 
+    const triggerFocusReconcile = createThrottledFocusReconciler(() =>
+      reconcileAntigravityActiveAccount(),
+    );
+
     const bindFloatingCardContext = async () => {
       await syncFloatingCardContext();
       unlistenFocus = await listen(TauriEvent.WINDOW_FOCUS, async () => {
         await syncFloatingCardContext();
+        void triggerFocusReconcile();
       });
     };
 
@@ -506,7 +523,7 @@ export function FloatingCardWindow() {
 
   const fetchPlatformData = useCallback(async (
     platformId: PlatformId,
-    options?: { allowEmpty?: boolean },
+    options?: { allowEmpty?: boolean; fresh?: boolean },
   ) => {
     setPlatformLoading(true);
     try {
@@ -517,8 +534,15 @@ export function FloatingCardWindow() {
         case 'antigravity':
         case 'antigravity_ide': {
           await Promise.allSettled([
-            useAccountStore.getState().fetchAccounts(),
-            useAccountStore.getState().fetchCurrentAccount(platformId),
+            useAccountStore.getState().fetchAccounts({
+              background: options?.fresh,
+              fresh: options?.fresh,
+              allowEmpty: options?.allowEmpty,
+            }),
+            useAccountStore.getState().fetchCurrentAccount(platformId, {
+              fresh: options?.fresh,
+              allowEmpty: options?.allowEmpty,
+            }),
           ]);
           const groups = await getDisplayGroups();
           setDisplayGroups(groups);
@@ -616,14 +640,38 @@ export function FloatingCardWindow() {
           const payload = event.payload;
           if (
             !payload ||
-            payload.platformId !== selectedPlatform ||
+            !matchesFloatingCardSyncPlatform(payload.platformId, selectedPlatform) ||
             payload.sourceWindowLabel === currentWindowLabel
           ) {
             return;
           }
-          await fetchPlatformData(payload.platformId, {
+          const isSyncReason = isBackgroundAccountSyncReason(payload.reason);
+          await fetchPlatformData(selectedPlatform, {
             allowEmpty: payload.reason === 'delete',
+            fresh: isSyncReason || Boolean(payload.accountId),
           });
+          if (
+            !disposed &&
+            !instanceContext &&
+            isAntigravityPlatformId(selectedPlatform) &&
+            isSyncReason
+          ) {
+            const fetchedCurrentId =
+              useAccountStore.getState().currentAccountsByTarget[
+                selectedPlatform as 'antigravity' | 'antigravity_ide'
+              ]?.id ?? null;
+            const nextViewedId = resolveFloatingCardSyncedViewedAccountId(
+              payload,
+              selectedPlatform,
+              fetchedCurrentId,
+            );
+            if (nextViewedId !== undefined) {
+              setViewedAccountIds((prev) => ({
+                ...prev,
+                [selectedPlatform]: nextViewedId,
+              }));
+            }
+          }
         },
       );
 
@@ -639,17 +687,32 @@ export function FloatingCardWindow() {
           ) {
             return;
           }
-          // 主窗口在某平台切号/使用时，悬浮窗跟随到该平台（例如 Grok），不再锁死 antigravity
-          if (payload.platformId !== selectedPlatform) {
+          const matchesSelected = matchesFloatingCardSyncPlatform(payload.platformId, selectedPlatform);
+          if (!matchesSelected && !shouldFollowCurrentAccountPlatformSwitch(payload, selectedPlatform)) {
+            return;
+          }
+          let targetPlatform = selectedPlatform;
+          // 主窗口在某平台切号/使用时，悬浮窗跟随到该平台（例如 Grok），不再锁死 antigravity；
+          // 后台同步原因不打断用户当前正在查看的其它平台。
+          if (!matchesSelected) {
             if (disposed) return;
+            targetPlatform = payload.platformId;
             setSelectedPlatform(payload.platformId);
             persistFloatingCardPlatform(payload.platformId);
           }
-          await fetchPlatformData(payload.platformId);
+          await fetchPlatformData(targetPlatform, { fresh: true });
           if (disposed) return;
+          const fetchedCurrentId = isAntigravityPlatformId(targetPlatform)
+            ? useAccountStore.getState().currentAccountsByTarget[
+                targetPlatform as 'antigravity' | 'antigravity_ide'
+              ]?.id ?? null
+            : payload.accountId ?? null;
+          const resolvedViewedId = isAntigravityPlatformId(targetPlatform)
+            ? resolveFloatingCardSyncedViewedAccountId(payload, targetPlatform, fetchedCurrentId)
+            : payload.accountId ?? null;
           setViewedAccountIds((prev) => ({
             ...prev,
-            [payload.platformId]: payload.accountId ?? null,
+            [targetPlatform]: resolvedViewedId === undefined ? null : resolvedViewedId,
           }));
         },
       );
@@ -1183,14 +1246,22 @@ export function FloatingCardWindow() {
   const viewedGeminiAccount = selectedPlatform === 'gemini_desktop'
     ? geminiAccounts.find(({ id }) => id === viewedAccount?.id)
     : undefined;
+  const countdownTargets = !viewedAccount
+    ? []
+    : selectedPlatform === 'antigravity' || selectedPlatform === 'antigravity_ide'
+      ? collectAntigravityResetTargetMs([viewedAccount as typeof agAccounts[number]])
+      : selectedPlatform === 'codex'
+        ? collectCodexResetTargetMs([viewedAccount as typeof codexAccounts[number]])
+        : [];
+  const countdownNowMs = useStaticCountdownNow(countdownTargets);
   const presentation = useMemo<UnifiedAccountPresentation | null>(() => {
     if (!viewedAccount) return null;
     switch (selectedPlatform) {
       case 'antigravity':
       case 'antigravity_ide':
-        return buildAntigravityAccountPresentation(viewedAccount as typeof agAccounts[number], displayGroups, t);
+        return buildAntigravityAccountPresentation(viewedAccount as typeof agAccounts[number], displayGroups, t, countdownNowMs);
       case 'codex':
-        return buildCodexAccountPresentation(viewedAccount as typeof codexAccounts[number], t);
+        return buildCodexAccountPresentation(viewedAccount as typeof codexAccounts[number], t, countdownNowMs);
       case 'codex_api_service':
         return null;
       case 'gemini_desktop':
@@ -1264,6 +1335,7 @@ export function FloatingCardWindow() {
     zcodeAccounts,
     t3codeAccounts,
     agQuotaResetTick,
+    countdownNowMs,
   ]);
 
   const codexSwitchUnavailable = selectedPlatform === 'codex' && viewedAccount != null

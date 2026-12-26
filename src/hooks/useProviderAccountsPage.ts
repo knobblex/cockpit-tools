@@ -36,6 +36,8 @@ import {
 } from '../utils/privacy';
 import { useModalErrorState } from '../components/ModalErrorMessage';
 import { useExportJsonModal } from './useExportJsonModal';
+import type { AccountExportStatus } from './useExportJsonModal';
+import type { AccountExportLoader } from '../services/accountExport';
 import { parseFileCorruptedError } from '../components/FileCorruptedModal';
 import {
   emitAccountsChanged,
@@ -130,7 +132,7 @@ export interface ProviderDataService {
   importFromFile?: (path: string) => Promise<unknown[]>;
   importFromLocal?: () => Promise<unknown[]>;
   addWithToken?: (token: string) => Promise<unknown>;
-  exportAccounts: (ids: string[]) => Promise<string>;
+  exportAccounts: AccountExportLoader;
   injectToVSCode?: (accountId: string) => Promise<unknown>;
   openWebview?: (accountId: string) => Promise<unknown>;
 }
@@ -177,6 +179,7 @@ export interface ProviderPageConfig<TAccount extends ProviderAccountBase> {
   dataService: ProviderDataService;
   /** 获取展示用 email/displayName */
   getDisplayEmail: (account: TAccount) => string;
+  isAuthExpiredError?: (error: unknown) => boolean;
   isAccountAuthExpired?: (accountId: string) => boolean;
   /** 切号注入成功后的扩展回调（可选） */
   onInjectSuccess?: (params: {
@@ -583,6 +586,7 @@ export interface UseProviderAccountsPageReturn {
   showExportModal: boolean;
   closeExportModal: () => void;
   exportJsonContent: string;
+  exportBatch?: AccountExportStatus;
   exportJsonHidden: boolean;
   toggleExportJsonHidden: () => void;
   exportJsonCopied: boolean;
@@ -692,6 +696,7 @@ export function useProviderAccountsPage<TAccount extends ProviderAccountBase>(
     oauthAutoPrepare: oauthAutoPrepareConfig,
     dataService,
     isAccountAuthExpired,
+    isAuthExpiredError,
     searchPersistenceField,
     defaultSortBy: defaultSortByConfig,
     onExternalImportCompleted,
@@ -1099,9 +1104,9 @@ export function useProviderAccountsPage<TAccount extends ProviderAccountBase>(
         console.error(e);
         if (requestId === refreshRequestId.current) {
           setMessage({
-            text: t('common.shared.refreshFailed', {
-              error: String(e).replace(/^Error:\s*/, '').trim(),
-            }),
+            text: isAuthExpiredError?.(e)
+              ? t('common.shared.quota.authExpired')
+              : t('common.shared.refreshFailed', { error: String(e).replace(/^Error:\s*/, '').trim() }),
             tone: 'error',
           });
         }
@@ -1109,7 +1114,7 @@ export function useProviderAccountsPage<TAccount extends ProviderAccountBase>(
         if (requestId === refreshRequestId.current) setRefreshing(null);
       }
     },
-    [isAccountAuthExpired, refreshToken, t],
+    [isAccountAuthExpired, isAuthExpiredError, refreshToken, t],
   );
 
   const handleRefreshAll = useCallback(async () => {
@@ -2529,6 +2534,7 @@ export function useProviderAccountsPage<TAccount extends ProviderAccountBase>(
     showExportModal: exportModal.showModal,
     closeExportModal: exportModal.closeModal,
     exportJsonContent: exportModal.jsonContent,
+    exportBatch: exportModal.batch,
     exportJsonHidden: exportModal.hidden,
     toggleExportJsonHidden: exportModal.toggleHidden,
     exportJsonCopied: exportModal.copied,

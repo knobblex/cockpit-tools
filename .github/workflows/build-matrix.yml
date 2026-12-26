@@ -70,20 +70,78 @@ jobs:
           ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
 
-      - name: ⚙️ Node.js setup
-        uses: actions/setup-node@v4
+      - name: "⚡ Restore verified frontend"
+        id: frontend-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: dist
+          key: frontend-v2-${{ hashFiles('package.json', 'package-lock.json', 'index.html', 'vite.config.ts', 'tsconfig*.json', 'src/**', 'public/**', 'announcements.json', 'remote-config.json', 'resources/codex/codex_client_models.json', 'resources/codex/models.json', 'scripts/codex-model-projection.ts', 'scripts/react-singleton.ts', 'scripts/sync-version.js', '.github/workflows/build-matrix.yml') }}
+
+      - name: "🟢 Set up Node.js"
+        if: steps.frontend-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: "npm"
+          cache: npm
 
-      - name: 📦 Install frontend dependencies
-        run: npm install
+      - name: "📦 Install frontend dependencies"
+        if: steps.frontend-cache.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
 
-      - name: 🔄 Sync versions
-        run: npm run sync-version
+      - name: "⚡ Restore incremental typecheck state"
+        if: steps.frontend-cache.outputs.cache-hit != 'true'
+        id: typescript-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .ci-cache/frontend.tsbuildinfo
+          key: typescript-v1-${{ hashFiles('package-lock.json', 'tsconfig*.json') }}-${{ hashFiles('src/**', 'vite.config.ts', 'resources/codex/codex_client_models.json', 'resources/codex/models.json', 'scripts/codex-model-projection.ts', 'scripts/react-singleton.ts') }}
+          restore-keys: |
+            typescript-v1-${{ hashFiles('package-lock.json', 'tsconfig*.json') }}-
 
-      - name: 🛡️ Typecheck
-        run: npm run typecheck
+      - name: "🧪 Check and build frontend"
+        if: steps.frontend-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .ci-cache
+          npm run sync-version
+          npx tsc --incremental --tsBuildInfoFile .ci-cache/frontend.tsbuildinfo --noEmit
+          npx vite build
+
+      - name: "💾 Save incremental typecheck state"
+        if: always() && inputs.source_ref == '' && steps.frontend-cache.outputs.cache-hit != 'true' && steps.typescript-cache.outputs.cache-hit != 'true' && steps.typescript-cache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-cache/frontend.tsbuildinfo
+          key: ${{ steps.typescript-cache.outputs.cache-primary-key }}
+
+      - name: "💾 Save verified frontend"
+        if: inputs.source_ref == '' && steps.frontend-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: dist
+          key: ${{ steps.frontend-cache.outputs.cache-primary-key }}
+
+      - name: "📤 Share build inputs"
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-inputs
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist
+
+      - name: "🧾 Publish preparation summary"
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### 🚦 Shared Build Inputs"
+            echo
+            echo "| Component | Status |"
+            echo "| --- | --- |"
+            echo "| Frontend checks and production assets | ${{ steps.frontend-cache.outputs.cache-hit == 'true' && '⚡ Cache hit' || '🔨 Rebuilt' }} |"
+            echo "| Reuse strategy | 📦 Downloaded by each native build |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   preflight-tests:
     name: "🧪 Preflight: Regression Tests"
@@ -113,6 +171,10 @@ jobs:
 
       - name: 📦 Install frontend dependencies
         run: npm ci
+
+      # Locale references also come from Rust sources outside the dist cache.
+      - name: 🧪 Check translations and source references
+        run: node scripts/check_locales.cjs
 
       - name: 🧪 TypeScript regression tests
         run: npm test
@@ -210,6 +272,12 @@ jobs:
         with:
           target: ${{ matrix.cache_target }}
 
+      - name: "📥 Reuse shared frontend"
+        uses: actions/download-artifact@v8
+        with:
+          name: build-inputs
+          path: dist
+
       # v1.5.6 upstream removed the bulk of its test suite, so only the
       # regression filters that still exist are kept here.
       - name: 🧪 Test account configuration preservation
@@ -234,10 +302,29 @@ jobs:
           node-version: 24
           cache: "npm"
 
-      - name: 🧪 Test account, proxy, usage and gateway regressions
+      - name: "🧪 Standalone account profile regression tests"
+        if: matrix.cache_target == 'linux-x86_64' || matrix.cache_target == 'windows' || matrix.cache_target == 'macos-aarch64'
+        shell: bash
+        run: |
+          cargo test --locked --package cockpit-cli --test codex_local
+          cargo test --locked --package cockpit-core --no-default-features --lib -- \
+            profile_commit::tests switch_write_tests --test-threads=2
+
+      - name: "🧪 Windows profile handoff and recovery"
+        if: matrix.cache_target == 'windows'
+        shell: bash
+        run: |
+          cargo test --locked --package cockpit-tools --lib -- \
+            wsl_service account_storage_tests interrupted_detail_delete --test-threads=2
+
+      - name: "🧪 Test account, proxy, usage and gateway regressions"
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           cargo test --locked --package cockpit-tools --lib -- \
+            account_storage_tests account_export:: provider_account_deletion:: codex_account::discovery:: \
+            delete_recovery_keeps_terminal_selection workbuddy_session_transfer:: workbuddy_account::switch_source_tests wsl_service \
+            pool_history_is_indexed budget_storage:: reset_credit_details_match \
+            spacing_keeps_multiline path_lock_registry \
             codebuddy_session_transfer antigravity_token_usage:: \
             antigravity_oauth_tests account_auto_switch_groups:: new_antigravity_model_tests:: \
             native_antigravity_refresh managed_speed_tests speed_catalog_tests official_model_sync_tests \
@@ -282,7 +369,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          npx tauri build --ci --config src-tauri/tauri.ci.conf.json ${{ matrix.args }} 2>&1 | tee "build-${{ matrix.label }}.log"
+          npx tauri build --ci --config src-tauri/tauri.ci.conf.json --config src-tauri/tauri.prebuilt-frontend.conf.json ${{ matrix.args }} 2>&1 | tee "build-${{ matrix.label }}.log"
 
       - name: 📜 Print unsigned build logs on failure
         if: failure() && (github.event_name == 'pull_request' || steps.signing.outputs.available != 'true')
@@ -304,7 +391,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          npx tauri build --ci ${{ matrix.args }} 2>&1 | tee "build-${{ matrix.label }}.log"
+          npx tauri build --ci --config src-tauri/tauri.prebuilt-frontend.conf.json ${{ matrix.args }} 2>&1 | tee "build-${{ matrix.label }}.log"
 
       - name: 📜 Print signed build logs on failure
         if: failure() && github.event_name != 'pull_request' && steps.signing.outputs.available == 'true'
@@ -322,7 +409,17 @@ jobs:
         shell: bash
         run: codesign --verify --deep --strict --verbose=2 "${{ matrix.release_dir }}/bundle/macos/Cockpit Tools.app"
 
-      - name: 📊 Summarize build warnings
+      - name: "✅ Verify executable"
+        if: matrix.label != 'macos-universal'
+        shell: bash
+        run: test -f "${{ matrix.release_dir }}/cockpit-tools${{ runner.os == 'Windows' && '.exe' || '' }}"
+
+      - name: Check Windows runtime imports
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/release/verify-windows-runtime.ps1 -Executable "${{ matrix.release_dir }}/cockpit-tools.exe"
+
+      - name: "🧾 Publish build summary"
         if: always()
         shell: bash
         env:

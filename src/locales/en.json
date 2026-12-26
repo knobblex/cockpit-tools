@@ -119,7 +119,15 @@
     "cliMissing": "agy was not found. Install the official Antigravity CLI and try again.",
     "terminalFailed": "Could not prepare the terminal. {{error}}",
     "switchedTerminalFailed": "Account switched, but the terminal could not open. {{error}}",
-    "quickSwitchSetting": "Applies to Antigravity IDE quick switching. The account dialog lets you choose each time."
+    "quickSwitchSetting": "Applies to Antigravity IDE quick switching. The account dialog lets you choose each time.",
+    "reloadUnconfirmed": "Account switched. The background service reload could not be confirmed. Restart the selected client manually.",
+    "desktopAccountSelected": "Cockpit selected {{email}}. Check which account is signed in to Antigravity.",
+    "syncT3Code": "Also replace Antigravity account in T3 Code",
+    "syncT3CodeHint": "Updates T3 Code’s local Antigravity provider credentials to match this account (supports Unified / Team tokens).",
+    "t3CodeSyncFailed": "Account switched, but syncing to T3 Code failed. {{error}}",
+    "t3CodeSyncedLive": "T3 Code synced (applied live)",
+    "t3CodeSyncedSaved": "T3 Code synced (applies on next launch or reload)",
+    "t3CodeNotFound": "T3 Code installation or data directory was not found."
   },
   "pelican": {
     "caseKinds": {
@@ -208,7 +216,11 @@
       "historyMissing": "Test record not found.",
       "invalidId": "Invalid record identifier.",
       "providerUnavailable": "The provider or saved API key is unavailable.",
-      "providerChanged": "The provider endpoint or protocol has changed. Start a new test."
+      "providerChanged": "The provider endpoint or protocol has changed. Start a new test.",
+      "fingerprintDataUnavailable": "Reference detector data could not be loaded. Check your network and try refreshing.",
+      "fingerprintImageRequired": "Image mode requires prepared challenge images before starting.",
+      "fingerprintImageFailed": "Failed to render challenge prompt images.",
+      "fingerprintProbeUnavailable": "Tokenizer probe is unavailable for this target."
     },
     "title": "Account tests",
     "description": "Compare accounts on the same prompt in parallel. One question cannot establish account degradation.",
@@ -281,7 +293,93 @@
     "providerModelMismatch": "Model mismatch: requested {{requested}}, received {{responded}}.",
     "providerSearch": "Search providers or key names",
     "providerEmpty": "No matching providers",
-    "providerClear": "Clear selection"
+    "providerClear": "Clear selection",
+    "fingerprint": {
+      "modeSwitchAria": "Test mode",
+      "modeBenchmark": "Capability benchmark",
+      "modeFingerprint": "Model fingerprint",
+      "resultsTitle": "Model fingerprint results",
+      "description": "Identify the underlying model via Dubias random-number output preferences across 3 independent challenges. Supports official OAuth accounts and API providers in the same batch.",
+      "disclaimer": "Probabilities are closed-set relative estimates within the Dubias reference bank and are for cross-verification only.",
+      "bankTitle": "Dubias reference bank",
+      "bankReady": "{{models}} models · built {{date}}",
+      "bankWillDownload": "Not downloaded yet (~7.5 MB will download automatically on first run)",
+      "bankRefresh": "Check updates",
+      "bankDownloadNow": "Download now",
+      "bankModels": "{{count}} reference models",
+      "bankBuiltAt": "Built",
+      "sourceAccounts": "Official accounts",
+      "sourceProviders": "API providers",
+      "mixedBatchHint": "You can select both tabs to compare in one batch.",
+      "accountModel": "Account model",
+      "advancedOptions": "Advanced options",
+      "imageModeLabel": "Image challenge mode",
+      "imageModeHelp": "Render prompts as randomized grayscale PNGs to reduce proxy keyword filtering. Requires vision-capable models.",
+      "imageModeBadge": "Image mode",
+      "tokenizerOptionLabel": "Differential tokenizer probe",
+      "tokenizerOptionHelp": "Send 12–22 extra short probes to identify the tokenizer and detect input baseline drift.",
+      "tokenizerLabel": "Tokenizer",
+      "tokenizerProbing": "Probing {{done}}/{{total}}",
+      "tokenizerClass": "Tokenizer class",
+      "rawTokenizerReport": "Raw tokenizer report",
+      "requestSummary": "{{targets}} target(s) · {{requests}} primary requests",
+      "probeExtraSummary": "+ up to {{max}} tokenizer probes",
+      "preparingImages": "Rendering challenge images…",
+      "startAction": "Start fingerprint test",
+      "requested": "Requested",
+      "returned": "Returned",
+      "challengeIndex": "Round {{index}}",
+      "prediction": "Predicted model",
+      "probUnavailable": "Uncalibrated",
+      "sequencePassed": "Sequence valid",
+      "baselineDriftHint": "Input token count changed between identical baseline probes ({{start}} → {{end}}). Dynamic injected text, routing changes, or usage discrepancies may be present.",
+      "baselineRange": "Baseline tokens: {{start}} → {{end}}",
+      "stopProbe": "Stop probe",
+      "inspectDetails": "Details",
+      "detailOverview": "Candidates",
+      "detailSamples": "Samples",
+      "detailTokenizer": "Tokenizer",
+      "transport": "Transport",
+      "family": "Family",
+      "probability": "Confidence",
+      "score": "Score",
+      "phase": {
+        "preparing": "Preparing reference data…",
+        "sampling": "Sampling 3 challenges…",
+        "scoring": "Scoring fingerprint…",
+        "probing": "Running tokenizer probe…",
+        "finished": "Finished"
+      },
+      "verdict": {
+        "match": "Matches requested model",
+        "same_family": "Same family, different variant",
+        "mismatch": "Differs from claimed model",
+        "low_confidence": "Low confidence",
+        "unlisted": "Claimed model not in bank",
+        "not_model": "Abnormal number sequence — ranking withheld",
+        "unscorable": "Insufficient valid numbers to score"
+      },
+      "warning": {
+        "response_model_changed": "Returned model changed mid-test",
+        "low_confidence": "Confidence below 75%",
+        "sequence_rejected": "Sequence anomaly detected",
+        "baseline_drift": "Input baseline drift",
+        "partial_samples": "Partial sample count",
+        "calibration_unavailable": "Calibration unavailable",
+        "claimed_model_unlisted": "Claimed model unlisted"
+      },
+      "tokenizerStatus": {
+        "pending": "Pending",
+        "running": "Probing",
+        "completed": "Completed",
+        "stopped": "Stopped early",
+        "unavailable": "Usage unavailable",
+        "failed": "Probe failed"
+      },
+      "effortDefault": "Default (omit)",
+      "effortNone": "None",
+      "effortMinimal": "Minimal"
+    }
   },
   "proxyManagement": {
     "subtitle": "Manage shared proxies, the default route, and account bindings.",
@@ -320,7 +418,10 @@
       "appPathMissingAfterSwitch": "The account was switched. Configure the client path before launching it.",
       "switchBusy": "An account switch is already in progress for this client. Try again when it finishes.",
       "quotaUnsupported": "This account type has no live quota refresh through this command. Query the last saved quota without --refresh.",
-      "quotaRefreshFailed": "The latest quota refresh failed. Query the last saved quota without --refresh."
+      "quotaRefreshFailed": "The latest quota refresh failed. Query the last saved quota without --refresh.",
+      "invalidTag": "Tags must be non-empty and at most 20 characters.",
+      "groupNotFound": "The requested Codex account group was not found.",
+      "groupNameAmbiguous": "More than one Codex account group has that name. Use the group ID instead."
     },
     "previewTruncated": "The preview shows only part of the content. Copying or downloading includes the full JSON.",
     "collapseAll": "Collapse all",
@@ -499,7 +600,11 @@
       "tierAdjusted": "Adjusted to Standard",
       "averageCache": "Average cache hits",
       "ownerQuotaExhausted": "The original account has run out of quota. Wait for its quota to reset or start a new conversation with an account that has quota.",
-      "ownerQuotaResendInput": "The previous response belongs to an account that has reached its usage limit. Resend the full conversation input without previous_response_id."
+      "ownerQuotaResendInput": "The previous response belongs to an account that has reached its usage limit. Resend the full conversation input without previous_response_id.",
+      "choiceCatalogMissing": "Add this model to the provider catalog and save it. A successful test only applies to the test route.",
+      "accountRefreshFailed": "Couldn’t refresh account quotas. Try again.",
+      "quotaReadFailed": "Couldn’t load the latest quotas. Try again.",
+      "quotaReadAfterRefreshFailed": "Account quotas refreshed, but the latest totals couldn’t be loaded."
     },
     "apiKeyAccount": "API Key account",
     "status": "Status",
@@ -715,7 +820,8 @@
         "empty": "Import data is empty.",
         "sizeLimit": "Import files must not exceed {{limit}} MiB.",
         "countLimit": "Import up to {{count}} accounts at a time.",
-        "itemFailed": "Item {{index}}: {{error}}"
+        "itemFailed": "Item {{index}}: {{error}}",
+        "invalidJsonAt": "Invalid JSON. Check line {{line}}, column {{column}}."
       },
       "externalImport": {
         "bundleInvalidJson": "The import bundle is not valid JSON",
@@ -790,7 +896,21 @@
         "manualCallbackLabel": "Manual callback URL",
         "manualCallbackPlaceholder": "Paste the full callback URL, e.g. http://localhost:1455/auth/callback?code=...&state=...",
         "devtoolsLogin": "Sign in with WeChat DevTools",
-        "devtoolsDesc": "Scan the QR code with WeChat and confirm sign-in to add the CodeBuddy CN account."
+        "devtoolsDesc": "Scan the QR code with WeChat and confirm sign-in to add the CodeBuddy CN account.",
+        "accountSaved": "Account saved",
+        "accountSaveFailed": "Could not save account",
+        "checkInApp": "Check the result in the app",
+        "copyAuthLink": "Copy sign-in link",
+        "copyAuthFailed": "Could not copy the sign-in link. Try again.",
+        "codeRejected": "This code was rejected. Open the browser again and paste the new authorization code.",
+        "sessionTimeout": "Sign-in timed out. Open the browser to start again.",
+        "denied": "Google did not grant access. Try signing in again.",
+        "copyError": "Copy error message",
+        "retryLogin": "Couldn’t finish signing in. Reopen the browser to try again.",
+        "exchangeNetwork": "Could not reach Google to finish signing in. Check your network and proxy, then get a new code.",
+        "emptyCode": "agy received no code. Reopen the sign-in link and paste the full code from this attempt.",
+        "codeLabel": "Authorization code",
+        "confirmCode": "Confirm sign-in"
       },
       "refreshAll": "Refresh All",
       "refreshSuccess": "Refresh successful",
@@ -980,7 +1100,18 @@
       "failed": "Could not complete the operation. The last known state is preserved; please retry.",
       "loginAttempt": "Unidentified login attempt",
       "removed": "Removed local account"
-    }
+    },
+    "operationFailedTitle": "Operation failed",
+    "scrollHorizontally": "Scroll sideways for more",
+    "accountExport": {
+      "summary": "{{total}} selected · {{exported}} exported · {{excluded}} excluded · {{failed}} failed",
+      "retry": "Retry failed items",
+      "unreadable": "These accounts could not be read. The file only includes successful exports.",
+      "excluded": "These account types cannot be exported",
+      "retryFailed": "Retry failed. Previously loaded accounts are still available.",
+      "incomplete": "The export is incomplete. Could not read {{count}} accounts."
+    },
+    "accountDeletePending": "Deleted {{count}} accounts. Temporary files still need cleanup. {{error}}"
   },
   "floatingCard": {
     "selectPlatform": "Switch platform",
@@ -1361,6 +1492,13 @@
       "inactive": "This offer is not currently active.",
       "label": "Limited-time 11.11 offer",
       "promotionDescription": "Celebrate 11.11 with Cockpit’s official API relay partner. New and existing users receive an 11.11% top-up bonus during the offer. Access Claude, ChatGPT, Gemini and other leading models."
+    },
+    "route": {
+      "label": "API route",
+      "global": "Global (recommended)",
+      "mainland": "Mainland China",
+      "limit": "Image and video generation unavailable",
+      "custom": "Custom"
     }
   },
   "platformLayout": {
@@ -1857,7 +1995,7 @@
       "autoRefresh": "Antigravity IDE Auto Refresh Quota",
       "codexAutoRefresh": "Codex Auto Refresh Quota",
       "autoRefreshDesc": "Background update frequency",
-      "antigravityAutoRefreshDesc": "Checks quota through Google's API at the selected interval. To stop this polling, turn off auto-refresh and any quota-reset wakeups. Live Quota Capsule sync skips polling for the active account.",
+      "antigravityAutoRefreshDesc": "Check quota periodically with agy. Live quota sync skips polling the current account.",
       "codexAutoRefreshDesc": "Background update frequency",
       "autoRefreshDisabled": "Disabled",
       "autoRefreshCustom": "Custom...",
@@ -2081,8 +2219,8 @@
       "grokOpencodeRestartDesc": "After overwriting OpenCode login info, restart OpenCode to apply it immediately",
       "grokOpencodeRestartRequiresOverwrite": "Enable \"Overwrite OpenCode login when switching Grok\" first",
       "ghcpLaunchOnSwitch": "Launch GitHub Copilot App when switching GitHub Copilot",
-      "antigravityDualSwitchNoRestart": "Dual switch without restart",
-      "antigravityDualSwitchNoRestartDesc": "On switch, write local account data and call extension seamless switch in one flow, without restarting Antigravity IDE.",
+      "antigravityDualSwitchNoRestart": "Keep windows open",
+      "antigravityDualSwitchNoRestartDesc": "Shared logins reload the selected client’s background service. Independent IDEs use the extension. A proxy change may require a restart.",
       "codebuddyCnAppPath": "CodeBuddy CN App Path",
       "codebuddyCnAppPathDesc": "Leave blank to use the default path",
       "codebuddyCnAppPathPlaceholder": "Default path",
@@ -2215,7 +2353,9 @@
       "general": "General",
       "network": "Network",
       "data": "Data",
-      "about": "About"
+      "about": "About",
+      "appearance": "Appearance",
+      "platforms": "Platforms"
     },
     "transfer": {
       "backup": {
@@ -2480,7 +2620,8 @@
       "proxyNoProxy": "NO_PROXY List",
       "proxyNoProxyDesc": "Comma-separated; matched hosts bypass proxy.",
       "proxyNoProxyPlaceholder": "127.0.0.1,localhost,::1",
-      "proxyUrlRequired": "Proxy URL cannot be empty when global proxy is enabled."
+      "proxyUrlRequired": "Proxy URL cannot be empty when global proxy is enabled.",
+      "externalTitle": "External network"
     },
     "about": {
       "appName": "Cockpit Tools",
@@ -2651,13 +2792,13 @@
       "cliRequired": "CLI not installed",
       "cliOutdated": "CLI needs an update",
       "install": {
-        "bannerMissingTitle": "Install Antigravity CLI (agy) for official quota",
+        "bannerMissingTitle": "Install agy CLI",
         "bannerOutdatedTitle": "agy v{{current}} is outdated (v{{minimum}}+ required)",
-        "bannerDesc": "You can refresh quotas without installing agy.",
+        "bannerDesc": "Sign-in and renewal require agy v{{version}} or later.",
         "installAction": "Install agy",
         "upgradeAction": "Update agy",
         "configureAction": "Configure path",
-        "dismissAction": "Dismiss",
+        "dismissAction": "Remind me in 24 hours",
         "installingShort": "Installing...",
         "modalTitle": "Install & Configure Antigravity CLI (agy)",
         "statusLabel": "Current status",
@@ -2688,8 +2829,27 @@
           "invalidPackage": "The official manifest or archive could not be validated. Please try again later.",
           "verifyFailed": "The downloaded agy binary could not start on this system. Existing files were kept intact.",
           "generic": "Failed to install agy: {{error}}"
-        }
-      }
+        },
+        "versionRequirements": "Quota v{{quota}}+ · Sign-in v{{login}}+"
+      },
+      "methods": "Quota lookup",
+      "timeout": "Quota check timed out",
+      "official": "Official CLI (recommended)",
+      "officialHint": "Quota checks use the official agy CLI by default. Failed checks never switch methods automatically.",
+      "directRisk": "Direct token lookup (risk)",
+      "quotaDenied": "Quota access denied",
+      "subscriptionRequired": "Subscription required",
+      "identityMismatch": "CLI account mismatch",
+      "directWarning": "Section 6 of Google’s terms prohibits third-party apps from using Antigravity OAuth credentials directly outside the official runtime. Violations may suspend access to Antigravity.",
+      "selected": "Current method: {{method}}",
+      "enableDirect": "Enable direct lookup for this account",
+      "restoreCli": "Switch back to CLI",
+      "directScope": "For this account only, Cockpit will send its access token directly to Google for manual and automatic quota checks. You can switch back to the CLI at any time.",
+      "switchedFailed": "Method changed, but the quota check failed. Retry or switch back.",
+      "terms": "Google terms",
+      "faq": "Official FAQ",
+      "unsupported": "Quota display is unavailable for this account.",
+      "unsupportedShort": "Quota N/A"
     },
     "desktopInstanceUsage": {
       "mainConflict": "The main Antigravity instance uses this account. Select another account for the secondary instance.",
@@ -2715,7 +2875,9 @@
     "confirmDelete": "Are you sure you want to delete account {{email}}?",
     "badge": {
       "gcpTos": "GCP ToS",
-      "gcpTosTitle": "GCP ToS account"
+      "gcpTosTitle": "GCP ToS account",
+      "unifiedAuth": "Unified",
+      "unifiedAuthTitle": "Signed in via agy unified OAuth (Team / Enterprise compatible)"
     },
     "lastSwitchTime": "Switch time",
     "neverSwitched": "Never switched",
@@ -2761,7 +2923,8 @@
     "view": {
       "compact": "Compact view",
       "list": "List view",
-      "grid": "Card view"
+      "grid": "Card view",
+      "saveFailed": "The view changed but couldn’t be saved. Select it again to retry."
     },
     "filterLabel": "Filter accounts",
     "filter": {
@@ -2794,11 +2957,11 @@
       "renamePlaceholder": "New tag name",
       "renamingGlobal": "Renaming this tag across all accounts:",
       "title": "Account Tags",
-      "hint": "Up to {{max}} tags. Each tag can be at most {{maxLength}} characters.",
+      "hint": "Each tag can be at most {{maxLength}} characters.",
       "empty": "No tags",
       "suggestionsTitle": "Existing tags",
       "suggestionsEmpty": "No available tags",
-      "inputPlaceholder": "Enter a tag ({{remaining}} left)",
+      "inputPlaceholder": "Enter a tag",
       "inputDisabledPlaceholder": "Tag limit reached",
       "add": "Add",
       "save": "Save Tags",
@@ -2937,7 +3100,27 @@
       "start": "Start OAuth authorization",
       "continue": "I've authorized, continue",
       "linkLabel": "Authorization link",
-      "generatingLink": "Generating authorization link..."
+      "generatingLink": "Generating authorization link...",
+      "pendingHint": "Save the email and notes now. You can sign in later from the account card.",
+      "targetHint": "Sign in with the Google account shown above, then paste the authorization code.",
+      "updateClient": "Update {{client}} to {{version}} or later and try again.",
+      "versionUnknown": "Could not verify the client version. Check the installation path and try again.",
+      "modeUnified": "Google sign-in",
+      "openGoogle": "Sign in with Google",
+      "authorizeNow": "Authorize now",
+      "method": "Sign-in method",
+      "unifiedRecommended": "Unified (recommended)",
+      "legacyCompatibility": "Legacy (compatibility mode)",
+      "tryLegacy": "Try legacy sign-in",
+      "legacyWarning": "Legacy sign-in saves the account before checking quota. Google may still require verification. This method may be incompatible or stop working.",
+      "unifiedHint": "Sign in to Google in your browser and copy the code shown on the page.",
+      "unifiedCallbackPlaceholder": "Paste the code from Google",
+      "unifiedCliRequired": "Official agy CLI (v1.5.28+) is required for Google sign-in. Install or configure agy first.",
+      "cliProbeTimeout": "agy version check timed out. Try again.",
+      "cliProbeFailed": "Could not run agy to check its version. Check the CLI path and try again.",
+      "cliProbeInvalidVersion": "Could not read the agy version. Check the output of agy --version.",
+      "unifiedCliOutdated": "The installed agy CLI is too old for Google sign-in. Please upgrade to v1.5.28+.",
+      "googleCallbackError": "Google authorization failed ({{error}}). Check the sign-in method and try again."
     },
     "token": {
       "desc": "Paste refresh_token or account JSON to import in bulk.",
@@ -3122,7 +3305,7 @@
     "antigravitySwitchBusy": "An Antigravity account switch is in progress. Try again shortly.",
     "antigravitySwitchPrepareTimeout": "Antigravity account preparation timed out. Please retry.",
     "antigravityWindowsCredentialStoreCapacity": "Windows Credential Manager may be full. In Control Panel, open User Accounts, then Credential Manager. Remove only Windows credentials you no longer use and retry.",
-    "antigravityUnifiedLoginUnavailable": "Couldn’t verify Antigravity’s unified sign-in. Sign in again in the desktop app, then retry the switch.",
+    "antigravityUnifiedLoginUnavailable": "Sign-in is unavailable. Reauthorize with the original Google account.",
     "antigravityWindowsCredentialTooLarge": "This credential exceeds the Windows limit of 2,560 bytes per entry.",
     "antigravitySwitchStateSaveFailed": "Client credentials switched, but saving local account state failed: {{error}}. Retry the switch.",
     "antigravityLegacyUnsupported": "Antigravity 2.0.0 and later is not supported here. Choose an Antigravity version below 2.0.0, or use Antigravity IDE.",
@@ -3139,7 +3322,10 @@
     "actionRunning": "{{action}}...",
     "actionSuccess": "{{action}} succeeded",
     "actionFailed": "{{action}} failed: {{error}}",
-    "refreshFailed": "Refresh failed"
+    "refreshFailed": "Refresh failed",
+    "antigravityRenewalFailed": "The request failed. Check your connection and retry. Your saved login is unchanged.",
+    "antigravityResumeLogin": "Sign-in is unavailable. Reauthorize with the original Google account to resume this action.",
+    "antigravityInsufficientScope": "Required permissions are missing. Reauthorize with the original Google account."
   },
   "wakeup": {
     "networkNotice": "Running a wakeup task or test sends model requests to Google. This may trigger extra verification or temporary account restrictions.",
@@ -3169,7 +3355,7 @@
       },
       "runHint": {
         "title": "Verification notes",
-        "line1": "Detect now sends a minimal chat request by simulating Antigravity IDE with a local gateway and the official Language Server protocol.",
+        "line1": "Run now sends a short chat request through agy over ACP.",
         "line2": "This consumes a small amount of tokens (usually one short dialogue). Actual usage depends on model and account policy.",
         "line3": "This operation does not modify wakeup task settings. It only checks account availability and writes detection records.",
         "line4": "If a 403 is returned, account verification or an appeal submission may be required. The result will include the URL and quick actions."
@@ -3207,11 +3393,11 @@
       "temporaryTitle": "Temporary error",
       "genericTitle": "Execution error",
       "validationUrlLabel": "Validation URL (copyable)",
-      "completeVerification": "Verify now",
-      "copyValidationUrl": "Copy validation URL",
+      "completeVerification": "Verify account",
+      "copyValidationUrl": "Copy verification link",
       "tosViolationTitle": "TOS Violation",
-      "submitAppeal": "Submit Appeal",
-      "copyAppealUrl": "Copy Link",
+      "submitAppeal": "Submit appeal",
+      "copyAppealUrl": "Copy appeal link",
       "copyDebugInfo": "Copy debug info",
       "errorCode": "Error code: {{code}}",
       "trajectoryId": "Trajectory ID: {{id}}",
@@ -3457,7 +3643,10 @@
       "native": "Codex resumed this task or it is still running",
       "started": "Cockpit started a new turn",
       "skipped": "Skipped — no continuation needed",
-      "pending": "Pending confirmation"
+      "pending": "Pending confirmation",
+      "pendingSessions": "Sessions pending",
+      "attention": "See details",
+      "subagentOf": "Subagent {{agent}} · Parent {{parent}}"
     },
     "desktopResume": {
       "cancel": "Cancel resume",
@@ -3478,7 +3667,8 @@
       "rejected": "Codex rejected the continuation request.",
       "deduplicated": "This continuation request was already handled.",
       "unavailable": "Couldn't reach the original conversation or verify continuation.",
-      "retry": "Retry continuation"
+      "retry": "Retry continuation",
+      "observed": "New turn detected"
     },
     "subagentDefaults": {
       "title": "Subagent defaults",
@@ -3594,7 +3784,20 @@
       "intervalInvalid": "Enter a whole number from 1 to 1440.",
       "empty": "No quota samples in this period.",
       "readFailed": "Could not load quota history.",
-      "noAccount": "Add a Codex subscription account to see its quota history."
+      "noAccount": "Add a Codex subscription account to see its quota history.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "spendable": "Above reserve",
+      "nextRise": "Next refill",
+      "dailyCapacity": "Daily capacity (weekly limit ÷ 7)",
+      "observedDay": "Recorded use · 24h",
+      "projection": "Estimate with unchanged cycles, no further usage or renewals",
+      "pool": "Pool overview",
+      "reserve": "Weekly reserve",
+      "expiresFirst": "Expires before reset",
+      "poolHint": "24 h · 15 min samples · Accounts weighted equally. Gaps indicate incomplete data. Reset gains are estimates.",
+      "included": "Codex accounts in this window",
+      "incomplete": "History is missing for {{failed}} of {{total}} accounts in this window. Totals are hidden."
     },
     "quotaRecovery": {
       "title": "Quota recovery reminder",
@@ -3619,7 +3822,7 @@
     },
     "launchErrors": {
       "guardianBudgetRepairFailed": "Codex could not verify the Guardian budget repair. Check the Guardian settings applied to this instance ({{path}}) and try again.",
-      "sessionRestoreFailed": "Session repair failed and backup restoration is incomplete. Launch stopped; inspect the logs and backups before retrying.",
+      "sessionRestoreFailed": "Session repair failed and backup restoration is incomplete. Inspect the logs and backups before retrying.",
       "bindingFailed": "Account binding could not be confirmed. Launch stopped; retry switching accounts.",
       "processScanFailed": "Could not inspect the old background processes. Launch stopped; retry.",
       "proxyEntryFailed": "The configured proxy entry could not start. No alternative route was used; retry.",
@@ -3630,7 +3833,7 @@
     "oauthProxy": {
       "toggle": "Authorize via proxy",
       "hint": "The built-in sign-in window, token exchange and first quota check use this proxy. Turn this off if sign-in requires a pop-up.",
-      "macUnavailable": "This macOS build cannot proxy the built-in sign-in window.",
+      "macUnavailable": "Using a proxy in the built-in sign-in window requires macOS 14 or later.",
       "reauthExit": "This sign-in uses this exit: {{name}}",
       "urlLabel": "Proxy link",
       "urlPlaceholder": "HTTP(S), SOCKS5 or node link",
@@ -3765,7 +3968,11 @@
         "threadId": "Session ID",
         "prompt": "Continuation prompt",
         "invalidId": "Enter a valid session UUID.",
-        "promptRequired": "Enter a continuation prompt."
+        "promptRequired": "Enter a continuation prompt.",
+        "quotaResume": "Resume when pool quota returns within 24h (keep desktop open)",
+        "waitSeconds": "Maximum wait for each session to be ready (seconds)",
+        "quotaRecovery": "Resume after this account's quota recovers",
+        "quotaRecoveryHint": "During quota refresh, Cockpit tracks the running turn in this session. If it fails because quota is exhausted, Cockpit sends the prompt once when the same account and workspace can run again. Requires a desktop session launched by Cockpit."
       },
       "syncAllRecords": {
         "action": "Sync All Instance Records",
@@ -3794,7 +4001,9 @@
           "commandMac": "macOS: pkill -9 -f \"CODEX_HOME=<dir>\"",
           "commandWin": "Windows: taskkill /F /PID <pid> (match CODEX_HOME)"
         }
-      }
+      },
+      "followingLocal": "Default instance follows",
+      "localSignIn": "Local Codex sign-in"
     },
     "refreshSuccess": "Quota refreshed",
     "refreshFailed": "Quota refresh failed: {{error}}",
@@ -3890,7 +4099,8 @@
       "startingInstanceAfterReauth": "Authorization updated. Restarting the instance...",
       "startInstanceAfterReauthFailed": "Authorization was updated, but the instance failed to start: {{error}}",
       "reauthorizedAndStartedInstance": "Reauthorized and started the instance",
-      "apiTokenUsableDescription": "Some sign-in credentials require reauthorization. The current access token can still be used by the API Service."
+      "apiTokenUsableDescription": "Some sign-in credentials require reauthorization. The current access token can still be used by the API Service.",
+      "profileBusy": "Another operation is using this Codex profile. Try again when it finishes."
     },
     "switchProgress": {
       "completed": "Switch complete",
@@ -4368,11 +4578,13 @@
           "recovering": "Recovering…",
           "recoverAll": "Recover all",
           "resyncPool": "Resync account pool",
-          "reauthorizeHint": "This account's credentials are no longer valid; sign in again with the official login flow. Resetting the scheduler alone cannot fix it."
+          "reauthorizeHint": "This account's credentials are no longer valid; sign in again with the official login flow. Resetting the scheduler alone cannot fix it.",
+          "unconfirmedDetail": "Pending {{count}}. Current account or quota details are unavailable. These accounts are excluded from both the available and error counts."
         },
         "emptyTitle": "0 accounts",
         "emptyHint": "No service members. Add an account to handle requests.",
-        "paused": "Paused"
+        "paused": "Paused",
+        "unconfirmed": "Pending {{count}}"
       },
       "memberTitle": "Collection Members",
       "memberPlatformLabel": "Platform",
@@ -4944,7 +5156,7 @@
         "modelCustom": "Custom model…",
         "modelLabel": "Test model",
         "modelCustomPlaceholder": "Model ID, e.g. gpt-6.1-sol",
-        "modelHint": "Optional shared model. Leave empty to auto-pick from each provider’s catalog."
+        "modelHint": "Optional shared model. Leave empty to auto-pick from each provider’s catalog. Testing does not update the saved model catalog used by the account pool."
       },
       "enableAndStart": "Start",
       "instance": {
@@ -5076,6 +5288,13 @@
         "providerDefault": "Provider defaults",
         "sharedSettings": "Model catalogs and capabilities apply to the selected scope. Protocol, authentication and address are shared provider settings.",
         "saveScope": "Saving updates the provider and linked accounts. If the current account is affected, local Codex configuration and credentials are updated too. The client is not started automatically."
+      },
+      "responsesTools": {
+        "title": "Responses tools",
+        "auto": "Auto",
+        "search": "Tool search",
+        "code_mode_only": "Search and Code Mode",
+        "hint": "Auto uses the provider’s declarations. Enable manually only when supported. Code Mode applies only to models that offer it."
       }
     },
     "quickSwitch": {
@@ -5188,7 +5407,8 @@
       "codeReview": "Code Review",
       "codeReviewShort": "Review",
       "monthlyCreditsHint": "Monthly credits remaining",
-      "monthlyCreditsInline": "Credits: {{value}}"
+      "monthlyCreditsInline": "Credits: {{value}}",
+      "resetCreditReported": "The service reports {{count}} credits. None of the listed credits are available."
     },
     "usage": {
       "open": "Open OpenAI usage",
@@ -5478,7 +5698,25 @@
         "xhigh": "XHigh",
         "max": "Max",
         "ultra": "Ultra"
-      }
+      },
+      "quotaSkipped": "Skipped",
+      "quotaExhausted": "Skipped because quota is exhausted",
+      "accountStaggerLabel": "Per-account stagger interval",
+      "accountStaggerHint": "When greater than 0, starts a round only when the 1st account resets, then wakes each remaining account sequentially after this interval.",
+      "accountStaggerInvalid": "Enter an integer between 0 and 1440 minutes.",
+      "accountStaggerDisabledPoolHint": "Staggered queue is unavailable with API Service pool; switch to manual account selection.",
+      "accountStaggerNeedTwoAccountsHint": "Select at least 2 accounts for staggered wake-up to take effect.",
+      "accountStaggerWindowWarn": "({{count}} − 1) accounts × {{minutes}} min = {{total}} min exceeds a typical 5-hour window; verify this interval.",
+      "accountStaggerOrderLabel": "Wake-up order (1st account triggers on reset)",
+      "accountStaggerAnchorBadge": "Anchor",
+      "accountStaggerMoveUp": "Move up",
+      "accountStaggerMoveDown": "Move down",
+      "scheduleStaggerBadge": "Stagger {{minutes}} min",
+      "staggerProgressLabel": "Stagger queue {{completed}}/{{total}}",
+      "staggerNextAccount": "Next: {{account}} ({{time}})",
+      "cancelStaggerRound": "Stop queue",
+      "noticeStaggerCancelled": "Stopped active staggered wake-up queue",
+      "manualRunStaggerConfirm": "Start staggered wakeup \"{{name}}\" now? Account #1 will wake immediately, and the remaining {{rest}} account(s) will wake in the background every {{minutes}} minute(s)."
     },
     "sessionManager": {
       "title": "Session Manager",
@@ -5682,7 +5920,8 @@
         "projectsSuccess": "Recovery complete: {{projects}} projects, {{assignments}} assignments; skipped {{skipped}} projects and {{ambiguous}} ambiguous chats.",
         "projectsPending": "A previous recovery was interrupted. Exit the target instance and run Full repair to recover unfinished writes.",
         "projectsDeferred": "Some project metadata was deferred. Exit the target instance and retry Quick repair, or use Full repair.",
-        "switchProjectsDeferred": "Credentials were updated, but local project or conversation state could not be synced. Exit the affected Codex instance and start it from Cockpit to retry."
+        "switchProjectsDeferred": "Credentials were updated, but local project or conversation state could not be synced. Exit the affected Codex instance and start it from Cockpit to retry.",
+        "restorePins": "Restore pins from backup"
       },
       "transferModal": {
         "exportTitle": "Export Sessions",
@@ -6145,7 +6384,9 @@
         "accountConcurrencyUnlimited": "Unlimited",
         "accountConcurrencyHint": "Override concurrency for this account (0 for unlimited, 1–64 max). Leave blank to inherit the global limit.",
         "accountConcurrencyInvalid": "Enter a whole number from 0 to 64.",
-        "accountConcurrencySaveFailed": "Could not save the account concurrency limit."
+        "accountConcurrencySaveFailed": "Could not save the account concurrency limit.",
+        "chatToolSearch": "Chat tool search",
+        "chatToolSearchHint": "Let Codex load tools on demand for Chat providers that support function calls. This does not enable web search."
       },
       "timeouts": {
         "retryTitle": "Send and account retries",
@@ -6276,12 +6517,28 @@
         "officialDefaultSpeed": "Official subscription access does not support speed overrides. This attempt used the default speed.",
         "sentTier": "Gateway sent: {{tier}}",
         "originalTier": "Original request: {{tier}}",
-        "moreFilters": "More filters"
+        "moreFilters": "More filters",
+        "turnAccounting": "Counted per turn"
       },
       "recovery": {
         "progress": "Recovering account configuration ({{attempt}}/{{total}})",
         "partialUnavailable": "Some accounts are unavailable. Other accounts can still serve requests. Check account and Key bindings.",
         "unavailable": "Account configuration needs recovery. Check account and Key bindings, then retry."
+      },
+      "largeUpload": {
+        "title": "Local upload queue",
+        "thresholdMib": "Queue threshold",
+        "maxParallel": "Parallel uploads",
+        "waitSeconds": "Queue timeout",
+        "recoverySeconds": "Recovery window",
+        "status": "Preparing {{preparing}} · Uploading {{active}}/{{limit}} · Queued {{waiting}}",
+        "budget": "Queue slots {{slots}} · Data {{size}}",
+        "pressure": "Waiting for output. New large uploads are paused. Small requests can continue.",
+        "counts": "Since startup · Queue full {{rejected}} · Timed out {{timedOut}}",
+        "hint": "Native HTTP Responses requests (including compact) pause at the decoded threshold. Upload slots are released at response headers. The recovery window applies only to queued requests reaching 20 MiB, subject to shorter deadlines and retry limits. Save separately to apply immediately.",
+        "readFailed": "Unable to read queue settings or status. Retry or reset to defaults.",
+        "saveFailed": "Save failed. Your edits are kept. Please retry.",
+        "invalid": "Enter whole numbers within the ranges shown."
       }
     },
     "apiKey": {
@@ -7628,7 +7885,34 @@
       "legacyReasonQuota": "Low quota",
       "legacyReasonManual": "Manual reset",
       "legacyReasonCheck": "Background check"
-    }
+    },
+    "skydive": {
+      "trial": "Trial",
+      "trialRemaining": "≈{{minutes}} / 60 min left",
+      "resetAt": "Reset {{date}}"
+    },
+    "accountAlias": {
+      "edit": "Edit account display name",
+      "name": "Display name",
+      "placeholder": "Leave blank to show email",
+      "error": "Could not save the display name"
+    },
+    "switchOrder": {
+      "title": "Switch priority",
+      "default": "Default order",
+      "plan": "Plan",
+      "expiry": "Earliest expiry",
+      "resetCredit": "Available reset card",
+      "resetCreditWithFirst": "Available reset card first",
+      "resetCreditWithoutFirst": "No available reset card first",
+      "resetCreditHint": "Expired or used cards do not count; sorting and switching never use a card.",
+      "hint": "Compare eligible accounts in order. Use short-window quota, or weekly quota for weekly-only accounts. Ties favor the least recently used account.",
+      "limits": "Auto-switch thresholds",
+      "global": "Use global settings",
+      "limitHint": "Switch when either window reaches or falls below its threshold. Set 0% to use the full quota."
+    },
+    "standaloneSwitchRequiresDesktop": "Open the Cockpit Tools desktop app to apply this account’s instance settings.",
+    "standaloneProfileMismatch": "The terminal and desktop app use different default Codex folders. Switch accounts in the intended instance."
   },
   "codebuddy": {
     "sessionManager": {
@@ -7870,7 +8154,12 @@
     "switchTo": "Switch to this account",
     "noRecommendation": "No better recommendation",
     "noData": "No data",
-    "viewAllAccounts": "View all accounts"
+    "viewAllAccounts": "View all accounts",
+    "serviceMembers": "Members",
+    "readUnavailable": "Accounts are temporarily unavailable",
+    "readFailed": "Could not load {{names}}. Existing data is still shown.",
+    "readSlow": "Still loading {{names}}. Existing data may be out of date.",
+    "readWaiting": "Waiting to load {{names}}"
   },
   "error": {
     "fileCorrupted": {
@@ -9302,7 +9591,7 @@
       "title": "CodeBuddy CN Account Info (click to expand/collapse)",
       "desc": "Switching accounts requires reading CodeBuddy CN local auth storage and calling system credential services for decryption/re-encryption. Data is processed locally only.",
       "permission": "Permission scope: read CodeBuddy CN auth database (state.vscdb), call system credential capabilities (macOS Keychain / Windows DPAPI / Linux Secret Service) for decrypt/write-back.",
-      "network": "Network scope: OAuth login and token refresh require network requests to codebuddy.cn and copilot.tencent.com; resource-package quota refresh calls billing APIs. No local keys or credentials are uploaded."
+      "network": "Sign-in, renewal and quota checks send the required account tokens to copilot.tencent.com or codebuddy.cn. QR sign-in also contacts WeChat. Login files and system keys stay on this device."
     },
     "import": {
       "localDesc": "Import account data from local CodeBuddy CN client or a JSON file.",
@@ -9355,7 +9644,8 @@
       "signIn": "Sign in to your WorkBuddy AI account in the browser.",
       "switch": "After signing in, switch accounts in the international desktop app from the account list.",
       "credits": "See remaining credits on the account card."
-    }
+    },
+    "dailyReset": "Daily reset · {{time}}"
   },
   "workbuddy": {
     "errors": {
@@ -9618,6 +9908,16 @@
       "title": "Connects through the Native Rust gateway without copying the WorkBuddy token",
       "textOnlyTitle": "The legacy Native ACP route supports text only. To read or edit files and run commands, use the Codex tool bridge.",
       "textOnlyAction": "Connect to Codex (text only)"
+    },
+    "sort": {
+      "activationFailed": "Could not save the custom sort setting.",
+      "orderFailed": "Could not save the account order."
+    },
+    "recovery": {
+      "conflicts": "WorkBuddy kept {{count}} newer changes. The recovery record is in {{path}}.",
+      "failed": "WorkBuddy session recovery failed. {{error}}",
+      "loginChanged": "The WorkBuddy sign-in changed. The latest state was kept. Try again.",
+      "loginUnavailable": "Could not read the WorkBuddy sign-in details."
     }
   },
   "minimaxCode": {
@@ -9856,7 +10156,9 @@
     "invalidCode": "Invalid secret",
     "copyCode": "Copy code",
     "copied": "Copied",
-    "refreshIn": "{{time}}s"
+    "refreshIn": "{{time}}s",
+    "show": "Show selected account and code",
+    "hide": "Hide selected account and code"
   },
   "logViewer": {
     "previewTruncated": "Showing only the last 1 MiB of the log. The original file is unchanged.",
@@ -10095,7 +10397,9 @@
       "openVerification": "Open verification",
       "openingVerification": "Opening...",
       "verificationWindowOpened": "Claude verification window opened. Refresh quota again after verification.",
-      "verificationWindowFailed": "Failed to open Claude verification window: {{error}}"
+      "verificationWindowFailed": "Failed to open Claude verification window: {{error}}",
+      "sessionInvalid": "Login expired",
+      "sessionInvalidHint": "This login is no longer valid, so the quota shown is out of date. Sign in again. If you cannot, the account may have been disabled."
     },
     "addTabs": {
       "desktop": "Claude",
@@ -10294,6 +10598,23 @@
     "errors": {
       "profileMissing": "Claude profile folder not found. Open Claude once and try again.",
       "cookieSnapshotTooLarge": "The cookie database is too large to read safely."
+    },
+    "loginIp": {
+      "check": "Check exit IP",
+      "recheck": "Check again",
+      "scope": "Checks claude.ai (Cloudflare) only when clicked. No account details, cookies or credentials are sent. Sign-in traffic may use a different exit IP.",
+      "failed": "Could not check the exit IP. Retry or sign in directly."
+    },
+    "subscription": {
+      "label": "Subscription",
+      "active": "Active",
+      "ending": "Ends {{date}}",
+      "ended": "Ended",
+      "paused": "Paused",
+      "paymentFailed": "Payment failed",
+      "renews": "Renews {{date}}",
+      "until": "Until {{date}}",
+      "accessUntil": "Access until {{date}}"
     }
   },
   "openrouter": {
@@ -10620,8 +10941,11 @@
       "file_input": "File input",
       "audio_input": "Audio input",
       "video_input": "Video input",
-      "compact": "Context compaction"
-    }
+      "compact": "Context compaction",
+      "code_mode_only": "Search and Code Mode",
+      "responses_tool_search": "Responses · Tool search"
+    },
+    "chatWebSearch": "If the gateway supports standalone search, set standalone_web_search = true under [features] in config.toml. To turn off web search, set web_search = \"disabled\" at the top level."
   },
   "multiAgent": {
     "title": "Multi-agent compatibility",
@@ -10696,7 +11020,11 @@
       "7d": "Last 7 Days",
       "30d": "Last 30 Days",
       "month": "This Month",
-      "all": "All Time"
+      "all": "All Time",
+      "custom": "Custom Range",
+      "customInterval": "Date Range",
+      "customFrom": "From Date",
+      "customTo": "To Date"
     },
     "granularity": {
       "label": "Granularity",
@@ -10716,7 +11044,9 @@
       "workspaceLabel": "Workspace",
       "allModels": "All Models",
       "allWorkspaces": "All Workspaces",
-      "searchPlaceholder": "Search title, session ID, workspace, model…"
+      "searchPlaceholder": "Search title, session ID, workspace, model…",
+      "accountLabel": "Account",
+      "allAccounts": "All Accounts"
     },
     "dataDir": {
       "instanceDirs_one": "{{count}} secondary data folder included",
@@ -10725,7 +11055,9 @@
       "customBadge": "Custom",
       "choose": "Change Folder",
       "reset": "Reset Default",
-      "instanceDirs": "{{count}} secondary data folders included"
+      "instanceDirs": "{{count}} secondary data folders included",
+      "keepDeleted": "Keep deleted usage",
+      "clearDeleted": "Stop retaining usage and remove cached totals for deleted chats?"
     },
     "actions": {
       "refresh": "Refresh",
@@ -10901,6 +11233,45 @@
         "weeklyRemaining": "Weekly Remaining",
         "resetAt": "Weekly Reset",
         "windowDrop": "Window Drop"
+      },
+      "smart": {
+        "subtitle": "{{range}} · Estimates the API cost and Gemini 4 Neon tokens equivalent to one Pro or Ultra account’s full weekly quota using quota changes and local usage.",
+        "tierCardTitle": "{{tier}} Weekly Quota Equivalent",
+        "accountCountShort": "{{count}} accts",
+        "carpoolBadge": "Shared Pool",
+        "carpoolTag": "Family / Shared Pool",
+        "carpoolShort": "Shared",
+        "carpoolTooltip": "Shared/family pool detected (~{{pct}}% of quota drops occurred with zero local activity). Capacity is auto-calibrated from solo high-spend hours.",
+        "weeklyApiValue": "100% Weekly Equiv. API Value",
+        "h5PoolInline": "5h pool {{usd}} · 5h/wk {{ratio}}×",
+        "pendingSample": "Collecting quota samples…",
+        "neonWeeklyTokens": "Gemini 4 Neon Equiv. Tokens (100% Weekly)",
+        "neonH5Inline": "5h {{h5}} · {{rate}}/1M",
+        "neonRateOnly": "Blended {{rate}}/1M",
+        "cacheBasis": "{{range}} · Cache hit rate {{pct}}%",
+        "remainingNeon": "Est. Remaining: {{tokens}} Neon",
+        "carpoolSectionTitle": "Ultra Shared Pool · This Device Usage",
+        "carpoolSectionHint": "Separates this machine's attributed consumption from family / shared-pool total usage",
+        "viewAccountUsage": "View Usage",
+        "localWeeklyUsed": "This Device (Weekly)",
+        "localH5Used": "This Device (5h Window)",
+        "poolTotalUsed": "Pool used {{pct}}",
+        "weeklyResetLabel": "Weekly reset: {{time}}",
+        "h5ResetLabel": "5h reset: {{time}}",
+        "local7dSummary": "This device 7d: {{usd}} ({{tokens}})",
+        "modelTableTitle": "{{tier}} Equivalent Model Token Capacity",
+        "showNeonOnly": "Focus Neon",
+        "showAllModels": "All Models",
+        "accountsTitle": "Per-Account Quota & This-Device Usage",
+        "accountsHint": "{{total}} accounts · Click an account to view its Session Usage",
+        "colLocalQuota": "This Device (Wk / 5h)",
+        "colLocal7d": "This Device (7d)",
+        "colLocalWindow": "This Device (Range)",
+        "range14d": "Last 14 Days",
+        "customStart": "Start Time",
+        "customEnd": "End Time",
+        "local7dTitle": "{{turns}} turns · {{tokens}}",
+        "inspectBtn": "Usage"
       }
     },
     "forecast": {
@@ -10979,6 +11350,34 @@
       "invalidUrl": "Invalid proxy address. Only http, https, socks5 and socks5h are supported, and a host and port are required.",
       "restartHint": "Restart Antigravity after first binding, clearing a binding or switching accounts. Proxy failures never fall back to direct connections.",
       "hostHint": "Keep Cockpit running. After restarting Cockpit, launch the client again through Cockpit to restore its proxy entry."
+    },
+    "apiService": {
+      "entry": "API Service",
+      "title": "Antigravity API Service",
+      "description": "Use the shared native gateway with a separate key. The key only works with Antigravity ACP models on this computer. Use an OpenAI Responses client.",
+      "gatewayRequired": "Start the shared native API service first. This dialog does not start or reconfigure the gateway.",
+      "localhostRequired": "This key is unavailable while the shared gateway allows LAN access.",
+      "noModels": "No Antigravity models are available. Add an Antigravity ACP account to the shared gateway and refresh its models.",
+      "exampleModel": "Example model:",
+      "copyUrl": "Copy Base URL",
+      "copyKey": "Copy Antigravity key",
+      "copied": "Copied.",
+      "copyFailed": "Could not copy to the clipboard.",
+      "failed": "Could not read or update Antigravity API service settings.",
+      "openGateway": "Open shared gateway",
+      "retry": "Retry",
+      "create": "Create Antigravity key",
+      "revoke": "Revoke key",
+      "confirmRevoke": "Confirm revocation",
+      "revokeNotice": "New requests using this key will be rejected. Other gateway keys are unchanged."
+    },
+    "powertoolsSync": {
+      "title": "Auto two-way sync with agy-powertools",
+      "description": "Automatically sync eligible Antigravity accounts and the active sign-in between Cockpit Tools and agy-powertools on desktop switches and background checks.",
+      "syncNow": "Sync now",
+      "pendingSwitch": "Skipped sync because Powertools has a switch in progress.",
+      "syncedSummary": "Sync finished: {{imported}} imported/updated in Cockpit, {{exported}} synced to Powertools.",
+      "syncFailed": "Sync failed: {{error}}"
     }
   },
   "usageEditorial": {
@@ -11212,7 +11611,8 @@
       "onlineHint": "Search sends your query to skills.sh. Browsing and importing public repositories contacts GitHub.",
       "pauseNote": "When disabled, Cockpit keeps a local copy and removes this entry from the client. Enabling restores it.",
       "libraryNote": "Settings and credentials are stored locally. Selected platforms keep existing configurations and only add or enable services.",
-      "syncNote": "Sync writes commands, arguments and any credentials in environment variables or headers. You may need to restart the client."
+      "syncNote": "Sync writes commands, arguments and any credentials in environment variables or headers. You may need to restart the client.",
+      "diffFilter": "Diff"
     }
   },
   "accountGuide": {
@@ -11266,5 +11666,89 @@
     "currentHint": "This account is active. No need to switch again.",
     "hidden": "Account not visible. Check search, filters and groups or refresh the list.",
     "disabled": "Check the button hint and account status to see why this action is unavailable."
+  },
+  "codexRepair": {
+    "transport": "WebSocket transport",
+    "hint": "If replies often arrive only after Reconnecting 1/5 through 5/5, try turning this off to use HTTP streaming.",
+    "target": "Applies to {{name}}",
+    "title": "Reset configuration",
+    "description": "Reset config.toml and keep sign-in data and chats. Only the latest local backup is kept.",
+    "backup": "Last reset {{time}}",
+    "undo": "Undo reset",
+    "reset": "Reset",
+    "enable": "Enable WebSocket",
+    "disable": "Disable WebSocket",
+    "resetConfirm": "This removes custom settings for this instance, including MCP and model settings. Startup will recreate connection settings for bound services. Save your work first.",
+    "undoConfirm": "The last backup will replace config.toml. Changes since the reset will be lost. Save your work first.",
+    "enableConfirm": "Allow WebSocket for the active provider. Official connections changed here will return to the built-in provider. Save your work first.",
+    "disableConfirm": "Disable WebSocket for the active provider. Official accounts will use a separate HTTPS provider, which may affect chat visibility. Save your work first.",
+    "restart": "Apply and restart",
+    "prepare": "Apply and prepare CLI",
+    "saved": "Configuration applied.",
+    "changed": "Configuration changed. Review it and try again.",
+    "conflict": "The HTTP provider name is already in use. Existing settings were preserved.",
+    "invalid": "Cannot identify the connection settings. Check config.toml or reset the configuration."
+  },
+  "remoteEnv": {
+    "localLabel": "Local Environment",
+    "localShort": "Local",
+    "localSub": "Manage local desktop & CLI accounts",
+    "currentRemotePrefix": "Remote SSH",
+    "switchTooltip": "Switch environment (Local / Remote SSH servers)",
+    "environmentMenuTitle": "Switch Environment",
+    "manageServers": "Manage SSH Servers...",
+    "manageShort": "Manage Hosts",
+    "returnToLocal": "Return to Local",
+    "bannerTitle": "Remote SSH Environment",
+    "unmanagedDetected": "Unmanaged remote account detected: {{label}}",
+    "remoteActiveLabel": "Remote active account: {{label}}",
+    "filterAll": "All Accounts",
+    "filterBound": "Bound to This Host",
+    "importing": "Importing...",
+    "importRemoteAccount": "Import to Shared Pool",
+    "importedSuccess": "Imported remote account: {{label}}",
+    "probing": "Probing...",
+    "probeNow": "Probe Remote",
+    "usedByLocal": "Currently active on Local",
+    "usedByRemote": "Currently active on SSH host {{name}}",
+    "unbindHostTooltip": "Unbind from this SSH host",
+    "bindHostTooltip": "Bind to this SSH host for quick filtering",
+    "boundBadge": "Bound",
+    "bindAction": "Bind Host",
+    "switchSuccess": "Switched remote {{env}} to {{label}}",
+    "switchRemoteAction": "Switch account on remote SSH host",
+    "modalTitle": "Remote SSH Servers",
+    "modalSubtitle": "Manage isolated remote SSH environments for independent Codex, Claude Code, and Antigravity account switching without affecting local state.",
+    "savedServers": "Configured SSH Servers",
+    "newServer": "New",
+    "emptyList": "No SSH servers configured yet. Fill in the form or import from ~/.ssh/config.",
+    "currentlyActive": "Active",
+    "enterEnv": "Enter",
+    "testing": "Testing...",
+    "testConn": "Test",
+    "connectionOk": "Connected",
+    "saved": "SSH server saved",
+    "deleted": "SSH server deleted",
+    "noSshConfigHosts": "No concrete Host entries found in ~/.ssh/config",
+    "editServer": "Edit SSH Server",
+    "addServer": "Add SSH Server",
+    "scanSshConfig": "Scan ~/.ssh/config",
+    "fieldName": "Display Name",
+    "fieldMode": "Connection Mode",
+    "modeSshConfig": "Use ~/.ssh/config Host (Recommended, supports ProxyJump)",
+    "modeDirect": "Direct (Host / Port / User + Agent or Private Key)",
+    "fieldHostAlias": "SSH Config Host Alias",
+    "fieldConfigFile": "Custom SSH Config Path (Optional)",
+    "fieldHost": "Host",
+    "fieldPort": "Port",
+    "fieldUsername": "Username",
+    "fieldAuth": "Authentication",
+    "authAgent": "SSH Agent / Default Keys",
+    "authPrivateKey": "Private Key File",
+    "fieldKeyPath": "Private Key Path",
+    "fieldCodexHome": "Remote Codex Directory",
+    "fieldClaudeHome": "Remote Claude Code Directory",
+    "fieldAntigravityHome": "Remote Antigravity Directory",
+    "targetChanged": "The target environment changed. Select the account again in the current environment."
   }
 }

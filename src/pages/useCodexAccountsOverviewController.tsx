@@ -1,6 +1,6 @@
 import { acpSource } from '../services/acpCodexService';
 import { formatOpenAIUsageMoney, currentOpenAIUsageState, isOpenAIOfficialUsageAccount } from "../utils/openaiOfficialUsage";
-import { codexOverviewMutableAccountIds } from "../utils/chatgptPlanOverview";
+import { chatGptPlanSourceMemberIds, codexOverviewMutableAccountIds } from "../utils/chatgptPlanOverview";
 import { resolveCodexAccountDisplayName } from "../utils/codexAccountDisplayName";
 import { useEffect, useMemo, useCallback, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { RefreshCw, RotateCw } from "lucide-react";
@@ -23,7 +23,8 @@ import { CODEX_LOCAL_ACCESS_STATUS_KEYS, resolveCodexLocalAccessRuntimeStatus } 
 import { CODEX_API_SERVICE_BIND_ID } from "../types/instance";
 import { createCodexOverviewAccountComparator, filterAndSortCodexOverviewAccounts, writeCodexCustomSortActive, writeCodexCustomSortOrder } from "../utils/codexAccountOverview";
 import { buildPaginatedGroups, buildPaginationPageSizeStorageKey, isEveryIdSelected, usePagination } from "../hooks/usePagination";
-import { formatCockpitApiInteger, formatCockpitApiTokenCount, getCodexAccountNoteTitle, isPendingOAuthCodexAccount, resolveApiKeyUsageMode, shouldAutoHideBatchDeleteJob } from "./codexAccountsControllerModel";
+import { formatCockpitApiInteger, formatCockpitApiTokenCount, isPendingOAuthCodexAccount, resolveApiKeyUsageMode, shouldAutoHideBatchDeleteJob } from "./codexAccountsControllerModel";
+import { useRemotePlatformContext } from "../hooks/useRemotePlatformContext";
 import type { useCodexAccountsBaseController } from "./useCodexAccountsBaseController";
 import type { useCodexAccountsOAuthController } from "./useCodexAccountsOAuthController";
 import type { useCodexAccountsAccessController } from "./useCodexAccountsAccessController";
@@ -79,6 +80,7 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
   | "isAllFilteredSelected"
   | "isAvailableResetCredit"
   | "localAccessAccountIdSet"
+  | "planOverview"
   | "localAccessCollection"
   | "localAccessLaunchCurrent"
   | "localAccessRefreshing"
@@ -194,6 +196,7 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
     isAllFilteredSelected,
     isAvailableResetCredit,
     localAccessAccountIdSet,
+    planOverview,
     localAccessCollection,
     localAccessLaunchCurrent,
     localAccessRefreshing,
@@ -260,9 +263,13 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
     untaggedKey,
     visibleApiKeyAccountIds,
   } = context;
-  const overviewCurrentAccountId = localAccessLaunchCurrent
+  const localOverviewCurrentAccountId = localAccessLaunchCurrent
       ? null
       : (currentAccount?.id ?? null);
+  const remoteCodexCtx = useRemotePlatformContext("codex", localOverviewCurrentAccountId);
+  const overviewCurrentAccountId = remoteCodexCtx.isRemote
+      ? remoteCodexCtx.remoteActiveAccountId
+      : localOverviewCurrentAccountId;
 
   
     const sessionWindowStats = useCodexAccountWindowStats(
@@ -470,11 +477,12 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
             }
           : account.quota_error,
       );
-      const accountName =
+      const accountName = maskAccountText(
         presentation.displayName ||
         account.email ||
         account.account_name ||
-        account.id;
+        account.id,
+      );
   
       if (accountIssue.rawMessage) {
         actions.push({
@@ -514,7 +522,7 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
   
       const platform = acpSource(account);
       const memberId = platform ? platform.platform + "-oauth:" + platform.sourceId : account.id;
-      if (localAccessAccountIdSet.has(memberId)) {
+      if (chatGptPlanSourceMemberIds(memberId, planOverview.accounts, localAccessAccountIdSet, accounts).length) {
         actions.push({
           id: "api-service-membership",
           label: t("codex.localAccess.removeAction", "移除 API 服务"),
@@ -522,7 +530,7 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
           actionLabel: t("codex.localAccess.removeAction", "移除 API 服务"),
           disabled: addingLocalAccessAccountId !== null,
           onAction: async () => {
-            await handleRemoveLocalAccessAccount(memberId);
+            await handleRemoveLocalAccessAccount(memberId, "preview");
           },
         });
       } else if (platform || canDirectlyAddLocalAccessAccount(account)) {
@@ -533,7 +541,7 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
           actionLabel: t("codex.localAccess.entryAction", "添加至 API 服务"),
           disabled: addingLocalAccessAccountId !== null,
           onAction: async () => {
-            await handleAddLocalAccessAccount(memberId);
+            await handleAddLocalAccessAccount(memberId, "preview");
           },
         });
       }
@@ -620,9 +628,7 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
         actions.push({
           id: "account-note",
           label: t("codex.accountNote.short", "账号备注"),
-          description:
-            getCodexAccountNoteTitle(account, "") ||
-            t("codex.accountNote.emptyTitle", "填写账号备注"),
+          description: maskAccountText(account.account_note) || t("codex.accountNote.title"),
           actionLabel: t("instances.actions.edit", "编辑"),
           onAction: () => {
             openAccountNoteModal(account);
@@ -1056,8 +1062,8 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
     );
   
     const filteredAccounts = useMemo(
-      () =>
-        filterAndSortCodexOverviewAccounts({
+      () => {
+        const sorted = filterAndSortCodexOverviewAccounts({
           accounts: overviewAccounts,
           groups: codexGroups,
           searchQuery,
@@ -1065,11 +1071,21 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
           tagFilter,
           groupFilter,
           activeGroupId,
-          resolveDisplayName: (account) =>
-            resolvePresentation(account).displayName,
+          resolveDisplayName: (account) => {
+            const name = resolvePresentation(account).displayName;
+            return !isCodexApiKeyAccount(account) && account.email && account.email !== name
+              ? `${name} ${account.email}` : name;
+          },
           compareAccounts: compareAccountsBySort,
           isAbnormalAccount,
-        }),
+        });
+        if (remoteCodexCtx.isRemote && remoteCodexCtx.bindingFilter === "bound") {
+          return sorted.filter((account) =>
+            remoteCodexCtx.boundAccountIds.has(account.id),
+          );
+        }
+        return sorted;
+      },
       [
         activeGroupId,
         codexGroups,
@@ -1078,6 +1094,9 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
         groupFilter,
         isAbnormalAccount,
         overviewAccounts,
+        remoteCodexCtx.bindingFilter,
+        remoteCodexCtx.boundAccountIds,
+        remoteCodexCtx.isRemote,
         resolvePresentation,
         searchQuery,
         tagFilter,
@@ -1705,8 +1724,10 @@ export function useCodexAccountsOverviewController(context: Pick<ReturnType<type
         );
       }
       if (availableCount == null && creditDetails.length === 0) return null;
-      const titleText =
-        displayCount > 0
+      const reported = account.quota?.reset_credits_available;
+      const titleText = typeof reported === "number" && reported !== displayCount
+        ? t("codex.quota.resetCreditReported", { count: reported })
+        : displayCount > 0
           ? buildResetCreditsTitle(account, displayCount)
           : t("codex.quota.resetCreditDetailsTitle", "重置次数明细");
   
